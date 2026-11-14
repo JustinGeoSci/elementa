@@ -1,0 +1,52 @@
+[package]
+name = "elementa"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+description = "Deterministic, correctly rounded elementary functions for no_std Rust."
+repository = "https://github.com/JustinGeoSci/elementa"
+readme = "README.md"
+keywords = ["math", "floating-point", "deterministic", "no-std", "ieee754"]
+categories = ["mathematics", "no-std", "no-std::no-alloc"]
+authors = ["Justin Erlick"]
+build = false
+include = [
+    "src/**",
+    "tests/primitives/**",
+    "tests/algebraic/**",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "NOTICE",
+    "SPECIAL_VALUES.md",
+]
+autolib = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+
+[lib]
+name = "elementa"
+path = "src/lib.rs"
+
+[[test]]
+name = "algebraic"
+path = "tests/algebraic/main.rs"
+
+[[test]]
+name = "primitives"
+path = "tests/primitives/main.rs"
+
+[lints.clippy]
+unwrap_used = "deny"
+
+[lints.clippy.pedantic]
+level = "warn"
+priority = -1
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
