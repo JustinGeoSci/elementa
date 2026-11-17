@@ -42,6 +42,7 @@ use crate::primitives::repr::{
 /// the value, so this is deterministic. Zeros and infinities follow the same
 /// rule: `copysign(-0.0, 1.0) == 0.0` and `copysign(-inf, 1.0) == inf`.
 #[must_use]
+#[inline]
 pub const fn copysign(x: f64, y: f64) -> f64 {
     f64::from_bits((x.to_bits() & !SIGN_MASK) | (y.to_bits() & SIGN_MASK))
 }
@@ -134,6 +135,7 @@ pub const fn frexp(x: f64) -> (f64, i32) {
 /// `ldexp(NaN, n)` is the canonical NaN; `ldexp(±0, n) = ±0` and
 /// `ldexp(±∞, n) = ±∞` (IEEE 754-2019 §5.3.3). Underflow keeps the sign.
 #[must_use]
+#[inline]
 pub const fn ldexp(x: f64, n: i32) -> f64 {
     let bits = x.to_bits();
     if is_nan(bits) {
@@ -178,6 +180,7 @@ pub const fn ldexp(x: f64, n: i32) -> f64 {
 /// IEEE 754-2019 calls this operation `scaleB` (§5.3.3), and C23 specifies
 /// `scalbn` as equivalent to `ldexp` on binary formats (N3220 F.10.3.9).
 #[must_use]
+#[inline]
 pub const fn scalbn(x: f64, n: i32) -> f64 {
     ldexp(x, n)
 }
@@ -277,6 +280,7 @@ pub const fn ilogb(x: f64) -> i32 {
 /// `next_up(−∞) = −MAX`; `next_up(NaN)` is the canonical NaN (all but the
 /// last per §5.3.1; the NaN result is the crate's canonical quiet NaN).
 #[must_use]
+#[inline]
 pub const fn next_up(x: f64) -> f64 {
     let bits = x.to_bits();
     if is_nan(bits) {
@@ -308,6 +312,7 @@ pub const fn next_up(x: f64) -> f64 {
 /// `next_down(−∞) = −∞`; `next_down(+∞) = MAX`; `next_down(NaN)` is the
 /// canonical NaN.
 #[must_use]
+#[inline]
 pub const fn next_down(x: f64) -> f64 {
     let bits = x.to_bits();
     if is_nan(bits) {
@@ -405,4 +410,45 @@ pub const fn ulp(x: f64) -> f64 {
     } else {
         f64::from_bits((e_field - 52) << 52) // a normal power of two
     }
+}
+
+// ===========================================================================
+// fabs
+// ===========================================================================
+
+/// The absolute value |x|: x with its sign bit cleared.
+///
+/// This is IEEE 754-2019 `abs` (§5.5.1, p. 35) and C23's `fabs` (N3220
+/// §7.12.7.3, pp. 256–257; F.10.4.3, p. 530): `fabs(±0)` is +0 and
+/// `fabs(±∞)` is +∞. Like `copysign`, it is a sign-bit operation that does
+/// no arithmetic, so it is one of the two documented exceptions to the
+/// canonical-NaN rule: a NaN keeps its payload and only loses its sign bit
+/// (IEEE §6.3 treats sign-bit operations on NaNs like those on numbers).
+/// Its bits are identical to `core`'s `f64::abs` on every input.
+#[doc(alias = "abs")]
+#[must_use]
+#[inline]
+pub const fn fabs(x: f64) -> f64 {
+    f64::from_bits(x.to_bits() & !SIGN_MASK)
+}
+
+// ===========================================================================
+// signum
+// ===========================================================================
+
+/// The sign of x as a number: 1.0 carrying x's sign bit, so +0 and +∞ give
+/// +1 and −0 and −∞ give −1; any NaN gives the canonical NaN.
+///
+/// No standard defines it; the semantics are `std`'s `f64::signum`, with
+/// the one difference that a NaN result is always the canonical NaN, so its
+/// bits are fixed.
+#[must_use]
+#[inline]
+pub const fn signum(x: f64) -> f64 {
+    let bits = x.to_bits();
+    if is_nan(bits) {
+        return f64::from_bits(CANONICAL_NAN); // signum of a NaN
+    }
+    // 1.0's bits with x's sign: +-0 and +-inf are included on purpose.
+    f64::from_bits((bits & SIGN_MASK) | 0x3FF0_0000_0000_0000)
 }

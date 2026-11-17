@@ -11,14 +11,26 @@ use elementa::f64::sqrt;
 #[track_caller]
 fn assert_bits(result: f64, expected: u64) {
     let got = result.to_bits();
-    assert!(got == expected, "got 0x{got:016x}, expected 0x{expected:016x}");
+    assert!(
+        got == expected,
+        "got 0x{got:016x}, expected 0x{expected:016x}"
+    );
 }
 
 #[test]
 fn sqrt_nan_inputs_are_canonicalized() {
-    assert_bits(sqrt(f64::from_bits(0x7FF8_0000_0000_BEEF)), 0x7FF8_0000_0000_0000);
-    assert_bits(sqrt(f64::from_bits(0x7FF0_0000_0000_0001)), 0x7FF8_0000_0000_0000);
-    assert_bits(sqrt(f64::from_bits(0xFFF8_0000_0000_0001)), 0x7FF8_0000_0000_0000);
+    assert_bits(
+        sqrt(f64::from_bits(0x7FF8_0000_0000_BEEF)),
+        0x7FF8_0000_0000_0000,
+    );
+    assert_bits(
+        sqrt(f64::from_bits(0x7FF0_0000_0000_0001)),
+        0x7FF8_0000_0000_0000,
+    );
+    assert_bits(
+        sqrt(f64::from_bits(0xFFF8_0000_0000_0001)),
+        0x7FF8_0000_0000_0000,
+    );
 }
 
 #[test]
@@ -45,7 +57,10 @@ fn sqrt_negative_inputs_are_invalid() {
 
 #[test]
 fn sqrt_negative_subnormal_is_invalid() {
-    assert_bits(sqrt(f64::from_bits(0x8000_0000_0000_0001)), 0x7FF8_0000_0000_0000);
+    assert_bits(
+        sqrt(f64::from_bits(0x8000_0000_0000_0001)),
+        0x7FF8_0000_0000_0000,
+    );
 }
 
 #[test]
@@ -80,13 +95,22 @@ fn sqrt_near_midpoint_cases_round_correctly() {
     // Constructed as in the full-tier sweep: an odd 54-bit q, with the
     // significand nearest q^2/2^54, placing sqrt(N) as close to an odd
     // integer as it gets. Guard bit 1 and guard bit 0 respectively.
-    assert_bits(sqrt(f64::from_bits(0x3FFB_D082_7FAC_AC5B)), 0x3FF5_1884_EC6A_566B);
-    assert_bits(sqrt(f64::from_bits(0x3FF2_A707_BBA1_9129)), 0x3FF1_4680_817E_4D31);
+    assert_bits(
+        sqrt(f64::from_bits(0x3FFB_D082_7FAC_AC5B)),
+        0x3FF5_1884_EC6A_566B,
+    );
+    assert_bits(
+        sqrt(f64::from_bits(0x3FF2_A707_BBA1_9129)),
+        0x3FF1_4680_817E_4D31,
+    );
 }
 
 #[test]
 fn sqrt_below_a_power_of_four_does_not_carry() {
     // The largest double below 4: the result is the largest double below 2
     // and must not round up to 2 (the no-carry bound at its tightest).
-    assert_bits(sqrt(f64::from_bits(0x400F_FFFF_FFFF_FFFF)), 0x3FFF_FFFF_FFFF_FFFF);
+    assert_bits(
+        sqrt(f64::from_bits(0x400F_FFFF_FFFF_FFFF)),
+        0x3FFF_FFFF_FFFF_FFFF,
+    );
 }

@@ -1,12 +1,14 @@
 // src/primitives/rem.rs
 
-//! Exact remainders: `fmod`, `remainder`, `remquo`.
+//! Remainders: `fmod`, `remainder`, `remquo`, and `rem_euclid` built on
+//! `fmod`.
 //!
-//! All three are exact: the remainder of two doubles is always itself a
+//! The first three are exact: the remainder of two doubles is always itself a
 //! double, so no rounding ever happens. The engine is one integer long
 //! division over the normalized significands, done in chunks of up to 64
 //! bits through `u128`, with the quotient's low bits carried along for
-//! `remquo`.
+//! `remquo`. `rem_euclid` adds |y| to a negative `fmod` result and rounds
+//! that one sum once; its own documentation carries the argument.
 //!
 //! # The representability invariant
 //!
@@ -27,6 +29,7 @@
 //! shifted remainder is below 2^117 and fits `u128`; the chunk quotient is
 //! below 2^65 and is accumulated in `u128` before reduction mod 2^32.
 
+use crate::primitives::exact::{Exact, round_pack};
 use crate::primitives::repr::{CANONICAL_NAN, EXP_MASK, FRAC_MASK, SIGN_MASK, is_nan, normalize};
 
 // ===========================================================================
@@ -261,4 +264,78 @@ pub const fn remquo(x: f64, y: f64) -> (f64, i32) {
         low31 as i32
     };
     (r, quotient)
+}
+
+// ===========================================================================
+// rem_euclid
+// ===========================================================================
+
+/// Places the finite value with these bits in the accumulator, exactly,
+/// with its sign (the raw significand at its raw exponent; see `fdim`).
+const fn place_signed(acc: &mut Exact, bits: u64) {
+    let field = (bits & EXP_MASK) >> 52;
+    let frac = bits & FRAC_MASK;
+    let (sig, raw_exp) = if field == 0 {
+        (frac, -1074_i64)
+    } else {
+        #[allow(clippy::cast_possible_wrap)] // field <= 2046
+        (frac | 1 << 52, field as i64 - 1075)
+    };
+    #[allow(
+        clippy::cast_sign_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_lossless
+    )]
+    // 1074..=3119: always nonnegative.
+    acc.add(bits & SIGN_MASK != 0, sig as u128, (raw_exp + 2148) as u32);
+}
+
+/// The Euclidean remainder of x by y: the value in [0, |y|) congruent to x
+/// modulo |y|, correctly rounded.
+///
+/// It is `std`'s `f64::rem_euclid` formula, computed exactly:
+/// r = `fmod(x, y)` (exact, with x's sign); a NaN r — a NaN input, an
+/// infinite x or a zero y — gives the canonical NaN; a negative r becomes
+/// r + |y|, formed exactly in the accumulator and rounded once; any other r
+/// is returned as it is.
+///
+/// - **Correct rounding.** With `r_e` = x − |y|·⌊x/|y|⌋ in [0, |y|), a
+///   nonnegative truncated remainder `r_t` already equals `r_e` exactly. A
+///   negative one gives `r_e` = `r_t` + |y| exactly, and that sum is rounded
+///   once, with ties to even through the exact sticky flag.
+/// - **It can round up to |y|** when −`r_t` is below half an ulp of |y|, or
+///   exactly half with |y|'s significand even: `rem_euclid(−2^−54, 1)` is 1.
+/// - **No overflow:** 0 < `r_t` + |y| < |y| <= `MAX`, so the result is at
+///   most |y|.
+/// - **Bits match `std`'s for every non-NaN result,** because `std` forms
+///   r + |y| with one IEEE addition, which rounds the same exact sum once
+///   to nearest even.
+/// - **Signs:** a nonnegative r is returned unchanged, so
+///   `rem_euclid(−0, y)` is −0, as in `std`; every adjusted result is
+///   positive.
+/// - **Infinite y:** `fmod(x, ±∞)` is x for finite x, so the result is x
+///   for x >= 0 and +∞ for negative finite x (−|x| + ∞), exactly what
+///   `std` returns.
+///
+/// The `fmod` part follows N3220 §7.12.10.1 (pp. 265–266) and F.10.7.1;
+/// the adjustment is the library's own rule.
+#[must_use]
+pub const fn rem_euclid(x: f64, y: f64) -> f64 {
+    let r = fmod(x, y);
+    let rb = r.to_bits();
+    if is_nan(rb) {
+        return f64::from_bits(CANONICAL_NAN);
+    }
+    // Strictly negative: -0 has the sign bit but is not below zero.
+    if rb & SIGN_MASK != 0 && rb & !SIGN_MASK != 0 {
+        let yb = y.to_bits() & !SIGN_MASK; // |y|
+        if yb == EXP_MASK {
+            return f64::INFINITY; // -|x| + inf
+        }
+        let mut acc = Exact::zero();
+        place_signed(&mut acc, rb);
+        place_signed(&mut acc, yb);
+        return round_pack(&acc, 0);
+    }
+    r
 }

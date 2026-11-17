@@ -7,13 +7,22 @@ use elementa::f64::remainder;
 #[track_caller]
 fn assert_bits(result: f64, expected: u64) {
     let got = result.to_bits();
-    assert!(got == expected, "got 0x{got:016x}, expected 0x{expected:016x}");
+    assert!(
+        got == expected,
+        "got 0x{got:016x}, expected 0x{expected:016x}"
+    );
 }
 
 #[test]
 fn remainder_invalid_operands_give_the_canonical_nan() {
-    assert_bits(remainder(f64::from_bits(0x7FF4_0000_0000_0000), 1.0), 0x7FF8_0000_0000_0000);
-    assert_bits(remainder(1.0, f64::from_bits(0xFFF8_0000_0000_BEEF)), 0x7FF8_0000_0000_0000);
+    assert_bits(
+        remainder(f64::from_bits(0x7FF4_0000_0000_0000), 1.0),
+        0x7FF8_0000_0000_0000,
+    );
+    assert_bits(
+        remainder(1.0, f64::from_bits(0xFFF8_0000_0000_BEEF)),
+        0x7FF8_0000_0000_0000,
+    );
     assert_bits(remainder(f64::INFINITY, 2.0), 0x7FF8_0000_0000_0000);
     assert_bits(remainder(1.0, 0.0), 0x7FF8_0000_0000_0000);
 }
@@ -61,5 +70,8 @@ fn remainder_magnitude_is_at_most_half_of_y() {
 fn remainder_survives_the_longest_division() {
     // (2^53 − 1)·2^2045 ≡ 2 (mod 3), and 2 > 3/2, so the nearest multiple
     // is one further: the remainder is 2 − 3 = −1 quantum.
-    assert_bits(remainder(f64::MAX, f64::from_bits(3)), 0x8000_0000_0000_0001);
+    assert_bits(
+        remainder(f64::MAX, f64::from_bits(3)),
+        0x8000_0000_0000_0001,
+    );
 }

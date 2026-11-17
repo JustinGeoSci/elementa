@@ -7,8 +7,10 @@ same bits on every target.
 binary64 (`f64`) values: the exact operations IEEE 754 and C define for
 working with floating-point numbers (decomposition and scaling, neighbors and
 spacing, rounding to integer, remainders, minimum and maximum), and the
-elementary functions, each correctly rounded. It has no dependencies, needs
-no allocator, and builds for `no_std` targets.
+elementary functions, each correctly rounded. The current release (0.1.1) provides 
+the exact primitives and the algebraic functions: roots, norms, a fused multiply-add 
+and an overflow-safe midpoint. It has no dependencies, needs no allocator, and builds 
+for `no_std` targets.
 
 Rust's standard library delegates these functions to the platform math
 library, so results differ by OS, by libm version, and sometimes by CPU. For
@@ -31,9 +33,9 @@ integer arithmetic, and contains no target-conditional code.
 rounded once to the nearest `f64` (ties to even), over its whole domain. Each function's 
 documentation carries the argument that proves it. Because a correctly rounded result is unique, 
 the bits a function returns never change from one release to the next.
-- **One canonical NaN,** with the bits `0x7FF8_0000_0000_0000`, whatever NaN came in. The exception 
-is `copysign`, which follows IEEE 754 `copySign` and preserves the payload: it does no arithmetic, 
-so its output bits are a fixed function of its input bits.
+- **One canonical NaN,** with the bits `0x7FF8_0000_0000_0000`, whatever NaN came in. The two exceptions 
+are `copysign` and `fabs`, which follow IEEE 754 `copySign` and `abs` and preserve the payload: they do no 
+arithmetic, so their output bits are a fixed function of their input bits.
 - **Every function is total.** No input panics, and exceptional input yields a documented value. 
 [`SPECIAL_VALUES.md`](SPECIAL_VALUES.md) tabulates every function's result at zeros, subnormal 
 boundaries, infinities and NaN, and every row is enforced by a named test.
@@ -44,28 +46,68 @@ they can round twice through extended-precision registers.
 
 ## Functions
 
-All functions live under `elementa::f64` as free `const fn`s, under their C23
-names, with `#[doc(alias)]` entries for the Rust standard library names.
+All functions live under `elementa::f64` as free `const fn`s, under their C23 names, with `#[doc(alias)]` 
+entries for the IEEE 754 and Rust standard library names. "Exact" means the result is always representable, 
+so no rounding happens at all; "correctly rounded" means the exact result rounded once to the nearest `f64`, 
+ties to even, with the proof in the function's documentation.
 
-| Group | Functions |
-|---|---|
-| Decomposition and scaling | `frexp`, `ldexp`, `scalbn`, `logb`, `ilogb` |
-| Neighbors and spacing | `next_up`, `next_down`, `nextafter`, `ulp` |
-| Sign | `copysign` |
-| Rounding to integer | `floor`, `ceil`, `trunc`, `round`, `roundeven` |
-| Remainders | `fmod`, `remainder`, `remquo` |
-| Minimum and maximum | `fmin`, `fmax` (IEEE `minimumNumber` / `maximumNumber`), `fminimum`, `fmaximum` (IEEE `minimum` / `maximum`) |
-| Roots | `sqrt` (IEEE `squareRoot`) |
+### Primitives
 
-Everything except `sqrt` is exact — the result is always representable, so no
-rounding happens at all (`ldexp`/`scalbn` round once when the result is
-subnormal). `sqrt` is correctly rounded, computed from an exact integer square
-root; ties are impossible, and the proof is in its documentation.
+| Function | Defined by | Result |
+|---|---|---|
+| `frexp` | C23 | Exact |
+| `ldexp` | IEEE 754 `scaleB` | Exact; rounded once when the result is subnormal |
+| `scalbn` | IEEE 754 `scaleB` | Exact; rounded once when the result is subnormal |
+| `logb` | IEEE 754 `logB` | Exact |
+| `ilogb` | IEEE 754 `logB` | Exact |
+| `next_up` | IEEE 754 `nextUp` | Exact |
+| `next_down` | IEEE 754 `nextDown` | Exact |
+| `nextafter` | C23 | Exact |
+| `ulp` | Library definition | Exact |
+| `copysign` | IEEE 754 `copySign` | Exact |
+| `fabs` | IEEE 754 `abs` | Exact |
+| `signum` | Library definition | Exact |
+| `floor` | IEEE 754 `roundToIntegralTowardNegative` | Exact |
+| `ceil` | IEEE 754 `roundToIntegralTowardPositive` | Exact |
+| `trunc` | IEEE 754 `roundToIntegralTowardZero` | Exact |
+| `round` | IEEE 754 `roundToIntegralTiesToAway` | Exact |
+| `roundeven` | IEEE 754 `roundToIntegralTiesToEven` | Exact |
+| `fmod` | C23 | Exact |
+| `remainder` | IEEE 754 `remainder` | Exact |
+| `remquo` | C23 | Exact |
+| `rem_euclid` | Library definition | Correctly rounded |
+| `fmin` | IEEE 754 `minimumNumber` | Exact |
+| `fmax` | IEEE 754 `maximumNumber` | Exact |
+| `fminimum` | IEEE 754 `minimum` | Exact |
+| `fmaximum` | IEEE 754 `maximum` | Exact |
+| `clamp` | Library definition | Exact |
+| `fdim` | C23 | Correctly rounded |
+
+### Algebraic functions
+
+| Function | Defined by | Result |
+|---|---|---|
+| `sqrt` | IEEE 754 `squareRoot` | Correctly rounded |
+| `rsqrt` | IEEE 754 `rSqrt` | Correctly rounded |
+| `cbrt` | C23 | Correctly rounded |
+| `hypot` | IEEE 754 `hypot` | Correctly rounded |
+| `hypot3` | Library definition | Correctly rounded |
+| `hypotn` | Library definition: the Euclidean norm of a slice | Correctly rounded |
+| `fma` | IEEE 754 `fusedMultiplyAdd` | Correctly rounded |
+| `midpoint` | Library definition: (x + y) / 2 without overflow | Correctly rounded |
+
+The norms are computed exactly before their single rounding, so `hypotn` never overflows or
+ underflows on the way, and its result doesn't depend on the order of the slice.
+
+**`clamp` differs from `std`'s `f64::clamp`.** It never panics: where `std`'s panics 
+(an empty interval, or a NaN bound), `elementa`'s returns the canonical NaN. It orders 
+−0 below +0, as `fmin` and `fmax` do, so `clamp(-0.0, 0.0, 1.0)` is +0 rather than −0. 
+And a NaN `x` gives the canonical NaN rather than `x` itself.
 
 ## Examples
 
 ```rust
-use elementa::f64::{fmin, remquo, roundeven, sqrt};
+use elementa::f64::{clamp, fmin, hypot, remquo, roundeven, sqrt};
 
 // Correctly rounded: the f64 nearest to the square root of 2.
 assert_eq!(sqrt(2.0), 1.4142135623730951);
@@ -86,6 +128,14 @@ assert_eq!(remquo(7.0, 2.0), (-1.0, 4));
 
 // Every NaN result is the same canonical NaN.
 assert_eq!(sqrt(-1.0).to_bits(), 0x7FF8_0000_0000_0000);
+
+// Exact before the one rounding: no overflow on the way.
+assert_eq!(hypot(3.0, 4.0), 5.0);
+assert_eq!(hypot(1e300, 1e300), 1.4142135623730952e300);
+
+// clamp never panics, and -0 orders below +0.
+assert!(clamp(0.5, 2.0, 1.0).is_nan());
+assert!(clamp(-0.0, 0.0, 1.0).is_sign_positive());
 ```
 
 ## Tested targets
@@ -97,6 +147,7 @@ Byte-identical output on the determinism suite across:
 | `x86_64-pc-windows-msvc` | Native; release and debug profiles |
 | `x86_64-unknown-linux-gnu` | Native, in WSL |
 | `aarch64-unknown-linux-gnu` | Under QEMU user-mode emulation |
+| `armv7-unknown-linux-gnueabi` | Under QEMU user-mode emulation; soft-float (software floating-point and 128-bit integer arithmetic on a 32-bit core) |
 | `wasm32-wasip1` | Under wasmtime |
 | `thumbv7m-none-eabi` | Build only (`no_std` check); not executed |
 

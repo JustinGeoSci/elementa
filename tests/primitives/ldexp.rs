@@ -8,7 +8,10 @@ use elementa::f64::ldexp;
 #[track_caller]
 fn assert_bits(result: f64, expected: u64) {
     let got = result.to_bits();
-    assert!(got == expected, "got 0x{got:016x}, expected 0x{expected:016x}");
+    assert!(
+        got == expected,
+        "got 0x{got:016x}, expected 0x{expected:016x}"
+    );
 }
 
 const MIN_SUBNORMAL: u64 = 0x0000_0000_0000_0001;
@@ -16,7 +19,10 @@ const MIN_NORMAL: u64 = 0x0010_0000_0000_0000;
 
 #[test]
 fn nan_is_canonicalized_by_ldexp() {
-    assert_bits(ldexp(f64::from_bits(0x7FF8_0000_0000_BEEF), 5), 0x7FF8_0000_0000_0000);
+    assert_bits(
+        ldexp(f64::from_bits(0x7FF8_0000_0000_BEEF), 5),
+        0x7FF8_0000_0000_0000,
+    );
 }
 
 #[test]
@@ -95,6 +101,9 @@ fn round_down_in_the_subnormal_range() {
 
 #[test]
 fn exponent_extremes_saturate() {
-    assert_bits(ldexp(f64::from_bits(MIN_SUBNORMAL), i32::MAX), f64::INFINITY.to_bits());
+    assert_bits(
+        ldexp(f64::from_bits(MIN_SUBNORMAL), i32::MAX),
+        f64::INFINITY.to_bits(),
+    );
     assert_bits(ldexp(f64::MAX, i32::MIN), 0.0f64.to_bits());
 }

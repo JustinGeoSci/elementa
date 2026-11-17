@@ -7,13 +7,22 @@ use elementa::f64::fmod;
 #[track_caller]
 fn assert_bits(result: f64, expected: u64) {
     let got = result.to_bits();
-    assert!(got == expected, "got 0x{got:016x}, expected 0x{expected:016x}");
+    assert!(
+        got == expected,
+        "got 0x{got:016x}, expected 0x{expected:016x}"
+    );
 }
 
 #[test]
 fn fmod_invalid_operands_give_the_canonical_nan() {
-    assert_bits(fmod(f64::from_bits(0x7FF8_0000_0000_BEEF), 1.0), 0x7FF8_0000_0000_0000);
-    assert_bits(fmod(1.0, f64::from_bits(0xFFF0_0000_0000_0001)), 0x7FF8_0000_0000_0000);
+    assert_bits(
+        fmod(f64::from_bits(0x7FF8_0000_0000_BEEF), 1.0),
+        0x7FF8_0000_0000_0000,
+    );
+    assert_bits(
+        fmod(1.0, f64::from_bits(0xFFF0_0000_0000_0001)),
+        0x7FF8_0000_0000_0000,
+    );
     assert_bits(fmod(f64::INFINITY, 2.0), 0x7FF8_0000_0000_0000);
     assert_bits(fmod(f64::NEG_INFINITY, 2.0), 0x7FF8_0000_0000_0000);
     assert_bits(fmod(1.0, 0.0), 0x7FF8_0000_0000_0000);
@@ -57,7 +66,10 @@ fn fmod_can_return_a_subnormal_from_normal_inputs() {
     // x = 1.5·2^−1022 and y = 2^−1022 are both normal; the remainder
     // 2^−1023 is subnormal and exact.
     assert_bits(
-        fmod(f64::from_bits(0x0018_0000_0000_0000), f64::from_bits(0x0010_0000_0000_0000)),
+        fmod(
+            f64::from_bits(0x0018_0000_0000_0000),
+            f64::from_bits(0x0010_0000_0000_0000),
+        ),
         0x0008_0000_0000_0000,
     );
 }

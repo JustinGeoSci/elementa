@@ -7,7 +7,10 @@ use elementa::f64::ulp;
 #[track_caller]
 fn assert_bits(result: f64, expected: u64) {
     let got = result.to_bits();
-    assert!(got == expected, "got 0x{got:016x}, expected 0x{expected:016x}");
+    assert!(
+        got == expected,
+        "got 0x{got:016x}, expected 0x{expected:016x}"
+    );
 }
 
 const QUANTUM: u64 = 0x0000_0000_0000_0001; // 2^−1074
@@ -26,7 +29,10 @@ fn infinity_gives_infinity() {
 
 #[test]
 fn nan_is_canonicalized_by_ulp() {
-    assert_bits(ulp(f64::from_bits(0xFFF8_0000_0000_0001)), 0x7FF8_0000_0000_0000);
+    assert_bits(
+        ulp(f64::from_bits(0xFFF8_0000_0000_0001)),
+        0x7FF8_0000_0000_0000,
+    );
 }
 
 #[test]

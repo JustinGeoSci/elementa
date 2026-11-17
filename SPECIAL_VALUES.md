@@ -9,8 +9,8 @@ Each row is enforced by a named test.
 The rules every row follows:
 
 - Every NaN result is the one canonical quiet NaN, bits `0x7FF8_0000_0000_0000`,
-  whatever NaN came in. The one exception is `copysign`, which follows IEEE 754
-  `copySign` and preserves the payload.
+  whatever NaN came in. The two exceptions are `copysign` and `fabs`, which
+  follow IEEE 754 `copySign` and `abs` and preserve the payload.
 - No IEEE exception flags are raised.
 - One rounding mode: round to nearest, ties to even.
 
@@ -38,6 +38,29 @@ The rules every row follows:
 | NaN (canonical) | -1 | NaN | `0xfff8000000000000` | IEEE 754-2019 §5.5.1 |
 | NaN | 1 | NaN | `0x7ff800000000beef` | IEEE 754-2019 §5.5.1 |
 | NaN | -1 | NaN | `0xfff800000000beef` | IEEE 754-2019 §5.5.1 |
+
+## `fabs`
+
+| Input x | Result | Result bits | Source |
+|---|---|---|---|
+| +0 | +0 | `0x0000000000000000` | N3220 F.10.4.3, p. 530 |
+| -0 | +0 | `0x0000000000000000` | N3220 F.10.4.3, p. 530 |
+| -∞ | +∞ | `0x7ff0000000000000` | N3220 F.10.4.3, p. 530 |
+| -2^-1074 | 2^-1074 | `0x0000000000000001` | IEEE 754-2019 §5.5.1, p. 35 |
+| NaN | NaN | `0x7ffdead000000001` | IEEE 754-2019 §5.5.1, p. 35 |
+| NaN | NaN | `0x7ff800000000beef` | IEEE 754-2019 §5.5.1, p. 35 |
+
+## `signum`
+
+| Input x | Result | Result bits | Source |
+|---|---|---|---|
+| +0 | 1 | `0x3ff0000000000000` | Library definition (see the function's documentation) |
+| -0 | -1 | `0xbff0000000000000` | Library definition (see the function's documentation) |
+| +∞ | 1 | `0x3ff0000000000000` | Library definition (see the function's documentation) |
+| -∞ | -1 | `0xbff0000000000000` | Library definition (see the function's documentation) |
+| -2^-1074 | -1 | `0xbff0000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
 
 ## `frexp`
 
@@ -305,6 +328,21 @@ The rules every row follows:
 | 2147483647 | 1 | +0 | `0x0000000000000000` | 2147483647 | IEEE 754-2019 §5.3.1, p. 31 |
 | -5 | 2 | -1 | `0xbff0000000000000` | -2 | IEEE 754-2019 §5.3.1, p. 31 |
 
+## `rem_euclid`
+
+| Input x | Input y | Result | Result bits | Source |
+|---|---|---|---|---|
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +∞ | 1 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.7.1, pp. 533-534 |
+| 1 | +0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.7.1, pp. 533-534 |
+| 1 | -0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.7.1, pp. 533-534 |
+| -0 | 3 | -0 | `0x8000000000000000` | N3220 F.10.7.1, pp. 533-534 |
+| +0 | 3 | +0 | `0x0000000000000000` | N3220 F.10.7.1, pp. 533-534 |
+| 1 | +∞ | 1 | `0x3ff0000000000000` | N3220 F.10.7.1, pp. 533-534 |
+| -1 | +∞ | +∞ | `0x7ff0000000000000` | Library definition (see the function's documentation) |
+| -1 | -∞ | +∞ | `0x7ff0000000000000` | Library definition (see the function's documentation) |
+
 ## `fmin`
 
 | Input x | Input y | Result | Result bits | Source |
@@ -357,6 +395,38 @@ The rules every row follows:
 | -∞ | 1 | 1 | `0x3ff0000000000000` | IEEE 754-2019 §9.6, p. 69 |
 | +∞ | 1 | +∞ | `0x7ff0000000000000` | IEEE 754-2019 §9.6, p. 69 |
 
+## `clamp`
+
+| Input x | Input lo | Input hi | Result | Result bits | Source |
+|---|---|---|---|---|---|
+| NaN | +0 | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 2^-1 | NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 2^-1 | +0 | NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 2^-1 | 2 | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 2^-1 | +0 | -0 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| -0 | +0 | 1 | +0 | `0x0000000000000000` | Library definition (see the function's documentation) |
+| +0 | -1 | -0 | -0 | `0x8000000000000000` | Library definition (see the function's documentation) |
+| 5 | 2 | 2 | 2 | `0x4000000000000000` | Library definition (see the function's documentation) |
+| -∞ | -1 | 1 | -1 | `0xbff0000000000000` | Library definition (see the function's documentation) |
+| +∞ | -1 | 1 | 1 | `0x3ff0000000000000` | Library definition (see the function's documentation) |
+| 2^-1 | -∞ | +∞ | 2^-1 | `0x3fe0000000000000` | Library definition (see the function's documentation) |
+
+## `fdim`
+
+| Input x | Input y | Result | Result bits | Source |
+|---|---|---|---|---|
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | 2 | +0 | `0x0000000000000000` | N3220 §7.12.12.1, p. 269 |
+| 3 | 3 | +0 | `0x0000000000000000` | N3220 §7.12.12.1, p. 269 |
+| +0 | -0 | +0 | `0x0000000000000000` | N3220 §7.12.12.1, p. 269 |
+| -0 | +0 | +0 | `0x0000000000000000` | N3220 §7.12.12.1, p. 269 |
+| +∞ | +∞ | +0 | `0x0000000000000000` | N3220 §7.12.12.1, p. 269 |
+| +∞ | 1 | +∞ | `0x7ff0000000000000` | N3220 §7.12.12.1, p. 269 |
+| 1 | -∞ | +∞ | `0x7ff0000000000000` | N3220 §7.12.12.1, p. 269 |
+| 3 | 1 | 2 | `0x4000000000000000` | N3220 §7.12.12.1, p. 269 |
+| 9007199254740991 × 2^971 | -9007199254740991 × 2^971 | +∞ | `0x7ff0000000000000` | IEEE 754-2019 §4.3.1, p. 27 |
+
 ## `sqrt`
 
 | Input x | Result | Result bits | Source |
@@ -373,3 +443,111 @@ The rules every row follows:
 | 4 | 2 | `0x4000000000000000` | N3220 §7.12.7.10, p. 259 |
 | 9 | 3 | `0x4008000000000000` | N3220 §7.12.7.10, p. 259 |
 | 2^-2 | 2^-1 | `0x3fe0000000000000` | N3220 §7.12.7.10, p. 259 |
+
+## `hypot`
+
+| Input x | Input y | Result | Result bits | Source |
+|---|---|---|---|---|
+| +∞ | NaN | +∞ | `0x7ff0000000000000` | IEEE 754-2019 §9.2.1, p. 62 |
+| NaN | -∞ | +∞ | `0x7ff0000000000000` | IEEE 754-2019 §9.2.1, p. 62 |
+| +∞ | 1 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.4, p. 530 |
+| 1 | -∞ | +∞ | `0x7ff0000000000000` | N3220 F.10.4.4, p. 530 |
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| -5 | +0 | 5 | `0x4014000000000000` | N3220 F.10.4.4, p. 530 |
+| -0 | 3 | 3 | `0x4008000000000000` | N3220 F.10.4.4, p. 530 |
+| -0 | -0 | +0 | `0x0000000000000000` | IEEE 754-2019 §9.2.1, p. 62 |
+| 3 | 4 | 5 | `0x4014000000000000` | N3220 §7.12.7.4, p. 257 |
+| 9007199254740991 × 2^971 | 9007199254740991 × 2^971 | +∞ | `0x7ff0000000000000` | N3220 §7.12.7.4, p. 257 |
+
+## `hypot3`
+
+| Input x | Input y | Input z | Result | Result bits | Source |
+|---|---|---|---|---|---|
+| +∞ | NaN (canonical) | 1 | +∞ | `0x7ff0000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | -∞ | NaN (canonical) | +∞ | `0x7ff0000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | 1 | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | 1 | NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| -0 | +0 | -0 | +0 | `0x0000000000000000` | Library definition (see the function's documentation) |
+
+## `hypotn`
+
+| Input slice | Result | Result bits | Source |
+|---|---|---|---|
+| [ ] | +0 | `0x0000000000000000` | Library definition (see the function's documentation) |
+| [NaN (canonical)] | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| [NaN (canonical), +∞] | +∞ | `0x7ff0000000000000` | Library definition (see the function's documentation) |
+| [-∞] | +∞ | `0x7ff0000000000000` | Library definition (see the function's documentation) |
+| [-0] | +0 | `0x0000000000000000` | Library definition (see the function's documentation) |
+| [-0, -0] | +0 | `0x0000000000000000` | Library definition (see the function's documentation) |
+
+## `midpoint`
+
+| Input x | Input y | Result | Result bits | Source |
+|---|---|---|---|---|
+| NaN (canonical) | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +∞ | -∞ | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| -∞ | +∞ | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +∞ | 1 | +∞ | `0x7ff0000000000000` | Library definition (see the function's documentation) |
+| -∞ | 9007199254740991 × 2^971 | -∞ | `0xfff0000000000000` | Library definition (see the function's documentation) |
+| +∞ | +∞ | +∞ | `0x7ff0000000000000` | Library definition (see the function's documentation) |
+| -∞ | -∞ | -∞ | `0xfff0000000000000` | Library definition (see the function's documentation) |
+| +0 | -0 | +0 | `0x0000000000000000` | IEEE 754-2019 §6.3, p. 50 |
+| -0 | +0 | +0 | `0x0000000000000000` | IEEE 754-2019 §6.3, p. 50 |
+| -0 | -0 | -0 | `0x8000000000000000` | IEEE 754-2019 §6.3, p. 50 |
+| 2.5 | -2.5 | +0 | `0x0000000000000000` | IEEE 754-2019 §6.3, p. 50 |
+
+## `cbrt`
+
+| Input x | Result | Result bits | Source |
+|---|---|---|---|
+| +0 | +0 | `0x0000000000000000` | N3220 F.10.4.1, p. 529 |
+| -0 | -0 | `0x8000000000000000` | N3220 F.10.4.1, p. 529 |
+| +∞ | +∞ | `0x7ff0000000000000` | N3220 F.10.4.1, p. 529 |
+| -∞ | -∞ | `0xfff0000000000000` | N3220 F.10.4.1, p. 529 |
+| NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+
+## `fma`
+
+| Input x | Input y | Input z | Result | Result bits | Source |
+|---|---|---|---|---|---|
+| NaN (canonical) | 1 | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | NaN (canonical) | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | 1 | NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | 1 | NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | 1 | NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +∞ | +0 | 1 | NaN (canonical) | `0x7ff8000000000000` | IEEE 754-2019 §7.2, p. 52 |
+| -0 | +∞ | 1 | NaN (canonical) | `0x7ff8000000000000` | IEEE 754-2019 §7.2, p. 52 |
+| +∞ | +0 | NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.10.1, p. 537 |
+| +∞ | 1 | -∞ | NaN (canonical) | `0x7ff8000000000000` | IEEE 754-2019 §7.2, p. 52 |
+| -∞ | -1 | -∞ | NaN (canonical) | `0x7ff8000000000000` | IEEE 754-2019 §7.2, p. 52 |
+| +∞ | -1 | +0 | -∞ | `0xfff0000000000000` | IEEE 754-2019 §6.3, p. 50 |
+| +∞ | 1 | +∞ | +∞ | `0x7ff0000000000000` | IEEE 754-2019 §5.4.1, p. 33 |
+| 1 | 1 | -∞ | -∞ | `0xfff0000000000000` | IEEE 754-2019 §5.4.1, p. 33 |
+| +0 | 1 | +0 | +0 | `0x0000000000000000` | IEEE 754-2019 §6.3, p. 50 |
+| -0 | 1 | +0 | +0 | `0x0000000000000000` | IEEE 754-2019 §6.3, p. 50 |
+| +0 | 1 | -0 | +0 | `0x0000000000000000` | IEEE 754-2019 §6.3, p. 50 |
+| -0 | 1 | -0 | -0 | `0x8000000000000000` | IEEE 754-2019 §6.3, p. 50 |
+| -0 | -1 | -0 | +0 | `0x0000000000000000` | IEEE 754-2019 §6.3, p. 50 |
+| +0 | 5 | 3 | 3 | `0x4008000000000000` | IEEE 754-2019 §5.4.1, p. 33 |
+| -0 | 5 | 3 | 3 | `0x4008000000000000` | IEEE 754-2019 §5.4.1, p. 33 |
+| +0 | 5 | -2^-1074 | -2^-1074 | `0x8000000000000001` | IEEE 754-2019 §5.4.1, p. 33 |
+| -0 | 5 | -2^-1074 | -2^-1074 | `0x8000000000000001` | IEEE 754-2019 §5.4.1, p. 33 |
+
+## `rsqrt`
+
+| Input x | Result | Result bits | Source |
+|---|---|---|---|
+| +0 | +∞ | `0x7ff0000000000000` | IEEE 754-2019 §9.2.1, p. 62 |
+| -0 | -∞ | `0xfff0000000000000` | IEEE 754-2019 §9.2.1, p. 62 |
+| +∞ | +0 | `0x0000000000000000` | N3220 F.10.4.9, p. 532 |
+| -∞ | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.9, p. 532 |
+| -1 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.9, p. 532 |
+| -2^-1074 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.9, p. 532 |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |

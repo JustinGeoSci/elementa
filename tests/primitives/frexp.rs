@@ -9,7 +9,10 @@ use elementa::f64::frexp;
 fn assert_split(x: f64, expected_m: u64, expected_e: i32) {
     let (m, e) = frexp(x);
     let got = m.to_bits();
-    assert!(got == expected_m, "fraction: got 0x{got:016x}, expected 0x{expected_m:016x}");
+    assert!(
+        got == expected_m,
+        "fraction: got 0x{got:016x}, expected 0x{expected_m:016x}"
+    );
     assert!(e == expected_e, "exponent: got {e}, expected {expected_e}");
 }
 
@@ -27,8 +30,16 @@ fn infinity_passes_through_with_exponent_zero() {
 
 #[test]
 fn nan_is_canonicalized_with_exponent_zero() {
-    assert_split(f64::from_bits(0x7FF8_0000_0000_BEEF), 0x7FF8_0000_0000_0000, 0);
-    assert_split(f64::from_bits(0xFFF4_0000_0000_0001), 0x7FF8_0000_0000_0000, 0);
+    assert_split(
+        f64::from_bits(0x7FF8_0000_0000_BEEF),
+        0x7FF8_0000_0000_0000,
+        0,
+    );
+    assert_split(
+        f64::from_bits(0xFFF4_0000_0000_0001),
+        0x7FF8_0000_0000_0000,
+        0,
+    );
 }
 
 #[test]
@@ -47,19 +58,31 @@ fn negative_values_keep_their_sign() {
 fn smallest_subnormal_normalizes_fully() {
     // 2^−1074 = 0.5 · 2^−1073: the fraction is exactly one half even though
     // the input has a single significand bit.
-    assert_split(f64::from_bits(0x0000_0000_0000_0001), 0.5f64.to_bits(), -1073);
+    assert_split(
+        f64::from_bits(0x0000_0000_0000_0001),
+        0.5f64.to_bits(),
+        -1073,
+    );
 }
 
 #[test]
 fn largest_subnormal_splits_exactly() {
     // (2^52 − 1)·2^−1074 = ((2^53 − 2)/2^53) · 2^−1022.
-    assert_split(f64::from_bits(0x000F_FFFF_FFFF_FFFF), 0x3FEF_FFFF_FFFF_FFFE, -1022);
+    assert_split(
+        f64::from_bits(0x000F_FFFF_FFFF_FFFF),
+        0x3FEF_FFFF_FFFF_FFFE,
+        -1022,
+    );
 }
 
 #[test]
 fn smallest_normal_splits_exactly() {
     // 2^−1022 = 0.5 · 2^−1021.
-    assert_split(f64::from_bits(0x0010_0000_0000_0000), 0.5f64.to_bits(), -1021);
+    assert_split(
+        f64::from_bits(0x0010_0000_0000_0000),
+        0.5f64.to_bits(),
+        -1021,
+    );
 }
 
 #[test]

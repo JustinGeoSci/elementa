@@ -7,7 +7,10 @@ use elementa::f64::ceil;
 #[track_caller]
 fn assert_bits(result: f64, expected: u64) {
     let got = result.to_bits();
-    assert!(got == expected, "got 0x{got:016x}, expected 0x{expected:016x}");
+    assert!(
+        got == expected,
+        "got 0x{got:016x}, expected 0x{expected:016x}"
+    );
 }
 
 #[test]
@@ -16,7 +19,10 @@ fn ceil_fixes_zeros_infinities_and_canonicalizes_nan() {
     assert_bits(ceil(-0.0), (-0.0f64).to_bits());
     assert_bits(ceil(f64::INFINITY), f64::INFINITY.to_bits());
     assert_bits(ceil(f64::NEG_INFINITY), f64::NEG_INFINITY.to_bits());
-    assert_bits(ceil(f64::from_bits(0xFFF8_0000_0000_0001)), 0x7FF8_0000_0000_0000);
+    assert_bits(
+        ceil(f64::from_bits(0xFFF8_0000_0000_0001)),
+        0x7FF8_0000_0000_0000,
+    );
 }
 
 #[test]
@@ -25,7 +31,10 @@ fn ceil_of_small_negatives_is_negative_zero() {
     // −0, not +0.
     assert_bits(ceil(-0.5), (-0.0f64).to_bits());
     assert_bits(ceil(-0.999_999), (-0.0f64).to_bits());
-    assert_bits(ceil(f64::from_bits(0x8000_0000_0000_0001)), (-0.0f64).to_bits());
+    assert_bits(
+        ceil(f64::from_bits(0x8000_0000_0000_0001)),
+        (-0.0f64).to_bits(),
+    );
 }
 
 #[test]
@@ -46,8 +55,14 @@ fn ceil_steps_positives_up_and_truncates_negatives() {
 #[test]
 fn ceil_carries_across_the_last_fractional_binade() {
     // ceil(2^52 − 0.5) = 2^52: the increment carries into the exponent.
-    assert_bits(ceil(f64::from_bits(0x432F_FFFF_FFFF_FFFF)), 0x4330_0000_0000_0000);
-    assert_bits(ceil(f64::from_bits(0xC32F_FFFF_FFFF_FFFF)), 0xC32F_FFFF_FFFF_FFFE);
+    assert_bits(
+        ceil(f64::from_bits(0x432F_FFFF_FFFF_FFFF)),
+        0x4330_0000_0000_0000,
+    );
+    assert_bits(
+        ceil(f64::from_bits(0xC32F_FFFF_FFFF_FFFF)),
+        0xC32F_FFFF_FFFF_FFFE,
+    );
 }
 
 #[test]

@@ -8,13 +8,22 @@ use elementa::f64::nextafter;
 #[track_caller]
 fn assert_bits(result: f64, expected: u64) {
     let got = result.to_bits();
-    assert!(got == expected, "got 0x{got:016x}, expected 0x{expected:016x}");
+    assert!(
+        got == expected,
+        "got 0x{got:016x}, expected 0x{expected:016x}"
+    );
 }
 
 #[test]
 fn nan_in_either_argument_is_canonicalized() {
-    assert_bits(nextafter(f64::from_bits(0x7FF8_0000_0000_BEEF), 1.0), 0x7FF8_0000_0000_0000);
-    assert_bits(nextafter(1.0, f64::from_bits(0xFFF0_0000_0000_0001)), 0x7FF8_0000_0000_0000);
+    assert_bits(
+        nextafter(f64::from_bits(0x7FF8_0000_0000_BEEF), 1.0),
+        0x7FF8_0000_0000_0000,
+    );
+    assert_bits(
+        nextafter(1.0, f64::from_bits(0xFFF0_0000_0000_0001)),
+        0x7FF8_0000_0000_0000,
+    );
 }
 
 #[test]

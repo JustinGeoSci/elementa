@@ -8,13 +8,21 @@ use elementa::f64::remquo;
 fn assert_pair(x: f64, y: f64, expected_r: u64, expected_q: i32) {
     let (r, q) = remquo(x, y);
     let got = r.to_bits();
-    assert!(got == expected_r, "remainder: got 0x{got:016x}, expected 0x{expected_r:016x}");
+    assert!(
+        got == expected_r,
+        "remainder: got 0x{got:016x}, expected 0x{expected_r:016x}"
+    );
     assert!(q == expected_q, "quotient: got {q}, expected {expected_q}");
 }
 
 #[test]
 fn remquo_nan_results_store_a_zero_quotient() {
-    assert_pair(f64::from_bits(0x7FF8_0000_0000_BEEF), 1.0, 0x7FF8_0000_0000_0000, 0);
+    assert_pair(
+        f64::from_bits(0x7FF8_0000_0000_BEEF),
+        1.0,
+        0x7FF8_0000_0000_0000,
+        0,
+    );
     assert_pair(f64::INFINITY, 2.0, 0x7FF8_0000_0000_0000, 0);
     assert_pair(1.0, 0.0, 0x7FF8_0000_0000_0000, 0);
 }
@@ -54,7 +62,17 @@ fn remquo_quotient_takes_the_sign_of_the_ratio() {
 fn remquo_quotient_keeps_exactly_31_bits() {
     // x = 2^31·y: the true quotient's low 31 bits are zero, so the stored
     // value is 0 even though n = 2^31 is not.
-    assert_pair(f64::from_bits(0x41E0_0000_0000_0000), 1.0, 0.0f64.to_bits(), 0);
+    assert_pair(
+        f64::from_bits(0x41E0_0000_0000_0000),
+        1.0,
+        0.0f64.to_bits(),
+        0,
+    );
     // x = (2^31 − 1)·y: the largest storable quotient survives whole.
-    assert_pair(f64::from_bits(0x41DF_FFFF_FFC0_0000), 1.0, 0.0f64.to_bits(), i32::MAX);
+    assert_pair(
+        f64::from_bits(0x41DF_FFFF_FFC0_0000),
+        1.0,
+        0.0f64.to_bits(),
+        i32::MAX,
+    );
 }

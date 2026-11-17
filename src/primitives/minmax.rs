@@ -1,13 +1,28 @@
 // src/primitives/minmax.rs
 
-//! Minimum and maximum: `fmin`, `fmax`, `fminimum`, `fmaximum`.
+//! Minimum and maximum: `fmin`, `fmax`, `fminimum`, `fmaximum`, and
+//! `clamp` built on `fmin` and `fmax`.
 //!
-//! All four are exact: every non-NaN result is one of the inputs, returned
+//! All five are exact: every non-NaN result is one of the inputs, returned
 //! bit for bit unchanged — signed zeros, subnormals and infinities alike —
 //! and only NaN results are canonicalized. The ordering runs through the
 //! total-order key on the bits (`repr::order_key`), never a float
 //! comparison, so a signaling NaN can never be quieted or trapped on the
 //! way, and the ordering a target compiles cannot differ.
+//!
+//! # Branch-free selection
+//!
+//! The four functions decide with integer arithmetic only and select their
+//! result with masks, never a branch. Which operand wins depends on the
+//! input in a way no branch predictor can learn, so a mispredicted branch
+//! would cost more than computing both keys. The keys are compared first,
+//! whatever the operands are (a NaN's bits still have a key), and the NaN
+//! cases then override that choice: for the number functions a NaN x
+//! selects y, a NaN y selects x, and two NaNs select the canonical NaN;
+//! for the propagating pair any NaN selects the canonical NaN. NaNs are
+//! rare, so the compiler may branch on those tests without cost. The
+//! decisions are exactly those of the ordered `if` this replaced: ties keep
+//! x, and −0 sorts below +0.
 //!
 //! # Why the key settles everything
 //!
@@ -30,6 +45,17 @@
 use crate::primitives::repr::{CANONICAL_NAN, is_nan, order_key};
 
 // ===========================================================================
+// Branch-free selection
+// ===========================================================================
+
+/// a if `pick_a`, otherwise b, through a mask rather than a branch.
+#[inline]
+const fn select(pick_a: bool, a: u64, b: u64) -> u64 {
+    let mask = (pick_a as u64).wrapping_neg(); // all ones or all zeros
+    (a & mask) | (b & !mask)
+}
+
+// ===========================================================================
 // The number pair: a lone NaN loses
 // ===========================================================================
 
@@ -42,24 +68,16 @@ use crate::primitives::repr::{CANONICAL_NAN, is_nan, order_key};
 /// F.10.9.3) permits this and `fminimum_num` (§7.12.12.9; F.10.9.5)
 /// requires it, so this function is exactly C23's `fminimum_num` and a
 /// conforming `fmin`.
+#[inline]
 #[must_use]
 #[doc(alias = "fminimum_num")]
 #[doc(alias = "minimumNumber")]
 pub const fn fmin(x: f64, y: f64) -> f64 {
-    let xb = x.to_bits();
-    let yb = y.to_bits();
-    match (is_nan(xb), is_nan(yb)) {
-        (true, true) => f64::from_bits(CANONICAL_NAN),
-        (true, false) => y,
-        (false, true) => x,
-        (false, false) => {
-            if order_key(xb) <= order_key(yb) {
-                x
-            } else {
-                y
-            }
-        }
-    }
+    let (xb, yb) = (x.to_bits(), y.to_bits());
+    let r = select(order_key(xb) <= order_key(yb), xb, yb); // fmin: ties keep x
+    let r = select(is_nan(xb), yb, r); // fmin: a NaN x loses
+    let r = select(is_nan(yb), xb, r); // fmin: a NaN y loses
+    f64::from_bits(select(is_nan(xb) & is_nan(yb), CANONICAL_NAN, r)) // fmin: two NaNs
 }
 
 /// The larger of two values, treating a single NaN as missing data.
@@ -71,24 +89,16 @@ pub const fn fmin(x: f64, y: f64) -> f64 {
 /// (§7.12.12.8; F.10.9.5). The comparison is written out rather than
 /// derived from [`fmin`]: the NaN rules are symmetric but the ordering is
 /// not.
+#[inline]
 #[must_use]
 #[doc(alias = "fmaximum_num")]
 #[doc(alias = "maximumNumber")]
 pub const fn fmax(x: f64, y: f64) -> f64 {
-    let xb = x.to_bits();
-    let yb = y.to_bits();
-    match (is_nan(xb), is_nan(yb)) {
-        (true, true) => f64::from_bits(CANONICAL_NAN),
-        (true, false) => y,
-        (false, true) => x,
-        (false, false) => {
-            if order_key(xb) >= order_key(yb) {
-                x
-            } else {
-                y
-            }
-        }
-    }
+    let (xb, yb) = (x.to_bits(), y.to_bits());
+    let r = select(order_key(xb) >= order_key(yb), xb, yb); // fmax: ties keep x
+    let r = select(is_nan(xb), yb, r); // fmax: a NaN x loses
+    let r = select(is_nan(yb), xb, r); // fmax: a NaN y loses
+    f64::from_bits(select(is_nan(xb) & is_nan(yb), CANONICAL_NAN, r)) // fmax: two NaNs
 }
 
 // ===========================================================================
@@ -102,15 +112,13 @@ pub const fn fmax(x: f64, y: f64) -> f64 {
 /// one fixed NaN pattern, rather than the input's). The C23 name
 /// is `fminimum` (N3220 §7.12.12.5, p. 271; Annex F.10.9.4), and −0 is
 /// smaller than +0 there too.
+#[inline]
 #[must_use]
 #[doc(alias = "minimum")]
 pub const fn fminimum(x: f64, y: f64) -> f64 {
-    let xb = x.to_bits();
-    let yb = y.to_bits();
-    if is_nan(xb) || is_nan(yb) {
-        return f64::from_bits(CANONICAL_NAN);
-    }
-    if order_key(xb) <= order_key(yb) { x } else { y }
+    let (xb, yb) = (x.to_bits(), y.to_bits());
+    let r = select(order_key(xb) <= order_key(yb), xb, yb); // fminimum: ties keep x
+    f64::from_bits(select(is_nan(xb) | is_nan(yb), CANONICAL_NAN, r)) // fminimum: any NaN
 }
 
 /// The larger of two values, propagating NaN.
@@ -118,13 +126,44 @@ pub const fn fminimum(x: f64, y: f64) -> f64 {
 /// This is IEEE 754-2019 `maximum` (§9.6, p. 69), with [`fminimum`]'s NaN
 /// discipline and +0 larger than −0. The C23 name is `fmaximum` (N3220
 /// §7.12.12.4, p. 271; Annex F.10.9.4).
+#[inline]
 #[must_use]
 #[doc(alias = "maximum")]
 pub const fn fmaximum(x: f64, y: f64) -> f64 {
-    let xb = x.to_bits();
-    let yb = y.to_bits();
-    if is_nan(xb) || is_nan(yb) {
+    let (xb, yb) = (x.to_bits(), y.to_bits());
+    let r = select(order_key(xb) >= order_key(yb), xb, yb); // fmaximum: ties keep x
+    f64::from_bits(select(is_nan(xb) | is_nan(yb), CANONICAL_NAN, r)) // fmaximum: any NaN
+}
+
+// ===========================================================================
+// clamp
+// ===========================================================================
+
+/// x restricted to the closed interval [lo, hi], a total function.
+///
+/// Any NaN argument gives the canonical NaN, and so does an empty interval,
+/// lo > hi, where −0 orders below +0 (so `clamp(x, +0, −0)` is NaN).
+/// Otherwise the result is `fmin(fmax(x, lo), hi)`: always one of x, lo and
+/// hi, bit for bit, so it is exact, and the same −0 < +0 ordering holds
+/// throughout, so `clamp(−0, +0, 1)` is +0 and `clamp(+0, −1, −0)` is −0.
+/// The two selections could be done in either order: they differ only when
+/// lo > hi, which has already returned NaN.
+///
+/// It differs from `core`'s `f64::clamp` deliberately: that one panics when
+/// lo > hi or a bound is NaN, where this one returns the canonical NaN;
+/// it compares numerically, so it returns −0 for `clamp(−0, +0, 1)`, where
+/// this one orders the zeros and returns +0; and it returns a NaN x with
+/// its payload, where this one canonicalizes it. No standard defines the
+/// function; these are the library's own rules.
+#[inline]
+#[must_use]
+pub const fn clamp(x: f64, lo: f64, hi: f64) -> f64 {
+    let (xb, lb, hb) = (x.to_bits(), lo.to_bits(), hi.to_bits());
+    if is_nan(xb) || is_nan(lb) || is_nan(hb) {
         return f64::from_bits(CANONICAL_NAN);
     }
-    if order_key(xb) >= order_key(yb) { x } else { y }
+    if order_key(lb) > order_key(hb) {
+        return f64::from_bits(CANONICAL_NAN); // an empty interval, -0 < +0
+    }
+    fmin(fmax(x, lo), hi)
 }

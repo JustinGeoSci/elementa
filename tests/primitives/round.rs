@@ -7,7 +7,10 @@ use elementa::f64::round;
 #[track_caller]
 fn assert_bits(result: f64, expected: u64) {
     let got = result.to_bits();
-    assert!(got == expected, "got 0x{got:016x}, expected 0x{expected:016x}");
+    assert!(
+        got == expected,
+        "got 0x{got:016x}, expected 0x{expected:016x}"
+    );
 }
 
 #[test]
@@ -16,7 +19,10 @@ fn round_fixes_zeros_infinities_and_canonicalizes_nan() {
     assert_bits(round(-0.0), (-0.0f64).to_bits());
     assert_bits(round(f64::INFINITY), f64::INFINITY.to_bits());
     assert_bits(round(f64::NEG_INFINITY), f64::NEG_INFINITY.to_bits());
-    assert_bits(round(f64::from_bits(0xFFF8_0000_0000_BEEF)), 0x7FF8_0000_0000_0000);
+    assert_bits(
+        round(f64::from_bits(0xFFF8_0000_0000_BEEF)),
+        0x7FF8_0000_0000_0000,
+    );
 }
 
 #[test]
@@ -41,15 +47,27 @@ fn round_of_the_largest_double_below_half_is_zero() {
     // 0.49999999999999994 is the predecessor of 0.5. The exact fraction
     // comparison sends it to 0; computing floor(x + 0.5) would send it to 1
     // because the addition itself rounds up to 1.0 first.
-    assert_bits(round(f64::from_bits(0x3FDF_FFFF_FFFF_FFFF)), 0.0f64.to_bits());
-    assert_bits(round(f64::from_bits(0xBFDF_FFFF_FFFF_FFFF)), (-0.0f64).to_bits());
+    assert_bits(
+        round(f64::from_bits(0x3FDF_FFFF_FFFF_FFFF)),
+        0.0f64.to_bits(),
+    );
+    assert_bits(
+        round(f64::from_bits(0xBFDF_FFFF_FFFF_FFFF)),
+        (-0.0f64).to_bits(),
+    );
 }
 
 #[test]
 fn round_carries_at_the_last_fractional_binade() {
     // 2^52 − 0.5: the half bit is bit 0 and the tie rounds up to 2^52.
-    assert_bits(round(f64::from_bits(0x432F_FFFF_FFFF_FFFF)), 0x4330_0000_0000_0000);
-    assert_bits(round(f64::from_bits(0xC32F_FFFF_FFFF_FFFF)), 0xC330_0000_0000_0000);
+    assert_bits(
+        round(f64::from_bits(0x432F_FFFF_FFFF_FFFF)),
+        0x4330_0000_0000_0000,
+    );
+    assert_bits(
+        round(f64::from_bits(0xC32F_FFFF_FFFF_FFFF)),
+        0xC330_0000_0000_0000,
+    );
 }
 
 #[test]

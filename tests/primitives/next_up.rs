@@ -7,12 +7,18 @@ use elementa::f64::next_up;
 #[track_caller]
 fn assert_bits(result: f64, expected: u64) {
     let got = result.to_bits();
-    assert!(got == expected, "got 0x{got:016x}, expected 0x{expected:016x}");
+    assert!(
+        got == expected,
+        "got 0x{got:016x}, expected 0x{expected:016x}"
+    );
 }
 
 #[test]
 fn nan_is_canonicalized_by_next_up() {
-    assert_bits(next_up(f64::from_bits(0xFFF8_0000_0000_BEEF)), 0x7FF8_0000_0000_0000);
+    assert_bits(
+        next_up(f64::from_bits(0xFFF8_0000_0000_BEEF)),
+        0x7FF8_0000_0000_0000,
+    );
 }
 
 #[test]
@@ -33,7 +39,10 @@ fn both_zeros_step_to_the_smallest_positive_subnormal() {
 
 #[test]
 fn the_negative_subnormal_of_least_magnitude_steps_to_negative_zero() {
-    assert_bits(next_up(f64::from_bits(0x8000_0000_0000_0001)), 0x8000_0000_0000_0000);
+    assert_bits(
+        next_up(f64::from_bits(0x8000_0000_0000_0001)),
+        0x8000_0000_0000_0000,
+    );
 }
 
 #[test]
@@ -55,5 +64,8 @@ fn negative_values_step_toward_zero() {
 fn the_subnormal_boundary_is_seamless() {
     // The largest subnormal steps to the smallest normal: the carry out of
     // the fraction lands in the exponent field by construction.
-    assert_bits(next_up(f64::from_bits(0x000F_FFFF_FFFF_FFFF)), 0x0010_0000_0000_0000);
+    assert_bits(
+        next_up(f64::from_bits(0x000F_FFFF_FFFF_FFFF)),
+        0x0010_0000_0000_0000,
+    );
 }

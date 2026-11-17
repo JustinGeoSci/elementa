@@ -36,7 +36,9 @@
 //! each mode picks among 0 and ±1 directly; |x| ≥ ½ is `E == 1022`, and
 //! |x| > ½ is `E == 1022` with a nonzero fraction.
 
-use crate::primitives::repr::{biased_exp, is_nan, CANONICAL_NAN, EXP_MASK, FRAC_MASK, IMPLICIT_BIT, SIGN_MASK};
+use crate::primitives::repr::{
+    CANONICAL_NAN, EXP_MASK, FRAC_MASK, IMPLICIT_BIT, SIGN_MASK, biased_exp, is_nan,
+};
 
 // ===========================================================================
 // Shared pieces
@@ -52,6 +54,7 @@ enum Prelude {
 }
 
 /// NaN, ±0, ±∞ and already-integer handling shared by all five functions.
+#[inline]
 const fn prelude(x: f64) -> Prelude {
     let bits = x.to_bits();
     if is_nan(bits) {
@@ -69,11 +72,13 @@ const fn prelude(x: f64) -> Prelude {
 }
 
 /// ±1 with the sign of `bits`.
+#[inline]
 const fn one_with_sign(bits: u64) -> f64 {
     f64::from_bits((bits & SIGN_MASK) | 0x3FF0_0000_0000_0000)
 }
 
 /// ±0 with the sign of `bits`.
+#[inline]
 const fn zero_with_sign(bits: u64) -> f64 {
     f64::from_bits(bits & SIGN_MASK)
 }
@@ -82,6 +87,7 @@ const fn zero_with_sign(bits: u64) -> f64 {
 /// one unit in the units place when `up` says so. Exact in both halves: the
 /// truncation clears bits of an existing double, and the increment's carry
 /// ripples into the exponent field exactly at binade boundaries.
+#[inline]
 const fn apply(bits: u64, sh: u64, up: bool) -> f64 {
     let frac_mask = (1_u64 << sh) - 1;
     let truncated = (bits & !SIGN_MASK) & !frac_mask;
@@ -101,6 +107,7 @@ const fn apply(bits: u64, sh: u64, up: bool) -> f64 {
 /// the operand's sign (§6.3, p. 50): `floor` of x in (−1, 0) is −1, but
 /// `floor(−0.0)` is −0. NaN gives the canonical NaN.
 #[must_use]
+#[inline]
 pub const fn floor(x: f64) -> f64 {
     let e_field = match prelude(x) {
         Prelude::Done(r) => return r,
@@ -125,6 +132,7 @@ pub const fn floor(x: f64) -> f64 {
 /// x, and the sign is kept, so `ceil` of x in (−1, 0) is −0 — a negative
 /// zero, per §6.3. NaN gives the canonical NaN.
 #[must_use]
+#[inline]
 pub const fn ceil(x: f64) -> f64 {
     let e_field = match prelude(x) {
         Prelude::Done(r) => return r,
@@ -148,6 +156,7 @@ pub const fn ceil(x: f64) -> f64 {
 /// rounds up, so it only ever clears fraction bits; `trunc` of any x in
 /// (−1, 1) is a zero of x's sign. NaN gives the canonical NaN.
 #[must_use]
+#[inline]
 pub const fn trunc(x: f64) -> f64 {
     let e_field = match prelude(x) {
         Prelude::Done(r) => return r,
@@ -170,6 +179,7 @@ pub const fn trunc(x: f64) -> f64 {
 /// would round it to 1 through its addition's own rounding). NaN gives the
 /// canonical NaN.
 #[must_use]
+#[inline]
 pub const fn round(x: f64) -> f64 {
     let e_field = match prelude(x) {
         Prelude::Done(r) => return r,
@@ -201,6 +211,7 @@ pub const fn round(x: f64) -> f64 {
 /// stored fraction does not contain. NaN gives the canonical NaN.
 #[must_use]
 #[doc(alias = "round_ties_even")]
+#[inline]
 pub const fn roundeven(x: f64) -> f64 {
     let e_field = match prelude(x) {
         Prelude::Done(r) => return r,

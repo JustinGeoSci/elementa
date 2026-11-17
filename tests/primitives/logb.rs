@@ -7,7 +7,10 @@ use elementa::f64::logb;
 #[track_caller]
 fn assert_bits(result: f64, expected: u64) {
     let got = result.to_bits();
-    assert!(got == expected, "got 0x{got:016x}, expected 0x{expected:016x}");
+    assert!(
+        got == expected,
+        "got 0x{got:016x}, expected 0x{expected:016x}"
+    );
 }
 
 #[test]
@@ -24,7 +27,10 @@ fn infinity_gives_positive_infinity_for_both_signs() {
 
 #[test]
 fn nan_is_canonicalized_by_logb() {
-    assert_bits(logb(f64::from_bits(0xFFF8_0000_0000_0001)), 0x7FF8_0000_0000_0000);
+    assert_bits(
+        logb(f64::from_bits(0xFFF8_0000_0000_0001)),
+        0x7FF8_0000_0000_0000,
+    );
 }
 
 #[test]
@@ -42,12 +48,21 @@ fn values_inside_a_binade_share_its_exponent() {
 
 #[test]
 fn subnormals_report_their_true_exponent() {
-    assert_bits(logb(f64::from_bits(0x0000_0000_0000_0001)), (-1074.0f64).to_bits());
-    assert_bits(logb(f64::from_bits(0x000F_FFFF_FFFF_FFFF)), (-1023.0f64).to_bits());
+    assert_bits(
+        logb(f64::from_bits(0x0000_0000_0000_0001)),
+        (-1074.0f64).to_bits(),
+    );
+    assert_bits(
+        logb(f64::from_bits(0x000F_FFFF_FFFF_FFFF)),
+        (-1023.0f64).to_bits(),
+    );
 }
 
 #[test]
 fn extremes_of_the_normal_range() {
-    assert_bits(logb(f64::from_bits(0x0010_0000_0000_0000)), (-1022.0f64).to_bits());
+    assert_bits(
+        logb(f64::from_bits(0x0010_0000_0000_0000)),
+        (-1022.0f64).to_bits(),
+    );
     assert_bits(logb(f64::MAX), 1023.0f64.to_bits());
 }

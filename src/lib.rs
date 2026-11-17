@@ -31,9 +31,9 @@
 //! - **One rounding mode.** Round to nearest, ties to even. IEEE exception
 //!   flags are not raised.
 //! - **Canonical NaN.** Every NaN result is the quiet NaN with bits
-//!   `0x7FF8_0000_0000_0000`, whatever NaN was passed in. The one exception
-//!   is `copysign`, which follows IEEE 754 `copySign` and keeps the payload
-//!   of its first argument.
+//!   `0x7FF8_0000_0000_0000`, whatever NaN was passed in. The two exceptions
+//!   are `copysign` and `fabs`, which follow IEEE 754 `copySign` and `abs`
+//!   and keep the payload of their first argument.
 //! - **Total functions.** No function panics on any input, including NaN,
 //!   infinities and subnormals. Exceptional input yields a documented value.
 //! - **`no_std`, no allocator, no `unsafe` code.**

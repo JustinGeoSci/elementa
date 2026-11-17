@@ -30,7 +30,7 @@ pub(crate) const FRAC_MASK: u64 = 0x000F_FFFF_FFFF_FFFF;
 pub(crate) const IMPLICIT_BIT: u64 = 0x0010_0000_0000_0000;
 
 /// The canonical quiet NaN: every NaN result carries exactly these bits,
-/// except `copysign`'s pass-through. Rust treats NaN payload and sign bits
+/// except `copysign`'s and `fabs`'s pass-through. Rust treats NaN payload and sign bits
 /// produced by arithmetic as nondeterministic across targets, so one fixed
 /// pattern is the only NaN that preserves bit-identity.
 pub(crate) const CANONICAL_NAN: u64 = 0x7FF8_0000_0000_0000;
@@ -40,11 +40,13 @@ pub(crate) const CANONICAL_NAN: u64 = 0x7FF8_0000_0000_0000;
 // ===========================================================================
 
 /// The biased exponent field E, in 0..=0x7FF.
+#[inline]
 pub(crate) const fn biased_exp(bits: u64) -> u64 {
     (bits >> 52) & 0x7FF
 }
 
 /// True when the bits encode a NaN: magnitude above the +∞ pattern.
+#[inline]
 pub(crate) const fn is_nan(bits: u64) -> bool {
     bits & !SIGN_MASK > EXP_MASK
 }
@@ -64,6 +66,7 @@ pub(crate) const fn is_nan(bits: u64) -> bool {
 ///
 /// The caller must exclude zeros, infinities and NaNs.
 #[allow(clippy::cast_possible_wrap)] // e_field ≤ 0x7FF and shift ≤ 52: no wrap
+#[inline]
 pub(crate) const fn normalize(bits: u64) -> (u64, i64) {
     let e_field = biased_exp(bits);
     let frac = bits & FRAC_MASK;
@@ -86,6 +89,7 @@ pub(crate) const fn normalize(bits: u64) -> (u64, i64) {
 /// of the magnitude bits), so bigger key means bigger value, and −0 (key −1)
 /// sorts below +0 (key 0). No float comparison is involved, so the result
 /// cannot depend on how a target compiles float compares.
+#[inline]
 pub(crate) const fn order_key(bits: u64) -> i64 {
     #[allow(clippy::cast_possible_wrap)] // the wrap to i64 is the point
     if bits & SIGN_MASK == 0 {
