@@ -6,7 +6,7 @@
 //! §5.3.1), computed on the bits. Each result is **exact**: truncation
 //! clears fraction bits of an existing double, and rounding up in magnitude
 //! adds one unit in the units place, whose carry stays far below overflow.
-//! Signs are never touched, so zeros keep their sign per §6.3 — for example
+//! Signs are never touched, so zeros keep their sign per §6.3: for example,
 //! `ceil(-0.5) == -0.0`.
 //!
 //! # The shared shape
@@ -18,7 +18,7 @@
 //!   is bit 0, so values like 2^52 − 0.5 go through the general path.
 //!   (E ≥ 1075 versus E ≥ 1076 is an equivalent choice: at E = 1075 the
 //!   general path's fraction mask is empty and returns x unchanged. The
-//!   early return is kept for the zero-width shift, not for correctness —
+//!   early return is kept for the zero-width shift, not for correctness;
 //!   do not "fix" it to 1076.)
 //! - **General path:** sh = 1075 − E ∈ [1, 52] fraction bits lie below the
 //!   units place. Clearing them truncates the magnitude toward zero,
@@ -53,7 +53,7 @@ enum Prelude {
     Finite(u64),
 }
 
-/// NaN, ±0, ±∞ and already-integer handling shared by all five functions.
+/// NaN, ±0, ±∞, and already-integer handling shared by all five functions.
 #[inline]
 const fn prelude(x: f64) -> Prelude {
     let bits = x.to_bits();
@@ -129,7 +129,7 @@ pub const fn floor(x: f64) -> f64 {
 /// IEEE 754-2019 `roundToIntegralTowardPositive` (§5.9, p. 41); C23 `ceil`
 /// (N3220 §7.12.9.1, p. 261; Annex F.10.6.1, pp. 532–533). The mirror of
 /// [`floor`]: the magnitude rounds up for positive x and down for negative
-/// x, and the sign is kept, so `ceil` of x in (−1, 0) is −0 — a negative
+/// x, and the sign is kept, so `ceil` of x in (−1, 0) is −0, a negative
 /// zero, per §6.3. NaN gives the canonical NaN.
 #[must_use]
 #[inline]
@@ -173,7 +173,7 @@ pub const fn trunc(x: f64) -> f64 {
 ///
 /// IEEE 754-2019 `roundToIntegralTiesToAway` (§5.9, p. 41); C23 `round`
 /// (N3220 §7.12.9.6, pp. 262–263; Annex F.10.6.6, pp. 533–534). Halfway
-/// magnitudes round up — away from zero — so `round(2.5) == 3.0` and
+/// magnitudes round up (away from zero), so `round(2.5) == 3.0` and
 /// `round(-2.5) == -3.0`. The comparison is on the exact fraction bits, so
 /// the largest double below 0.5 rounds to +0 (an `x + 0.5` reformulation
 /// would round it to 1 through its addition's own rounding). NaN gives the

@@ -7,8 +7,8 @@
 //! norm is exactly 3k: an odd integer in [2^53, 2^54), where doubles are
 //! spaced 2 apart, so every result below is an exact midpoint. 3k1 is
 //! 1 (mod 4) and ties down; 3k2 is 3 (mod 4) and ties up. Every value was
-//! computed in exact arithmetic during planning and re-checked through the
-//! oracle; none came from the implementation.
+//! computed independently in exact arithmetic; none came from the
+//! implementation.
 
 use elementa::f64::{hypot, hypot3};
 

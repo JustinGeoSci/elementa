@@ -2,9 +2,8 @@
 
 //! `fma`: the fused multiply-add, rounded once.
 //!
-//! Every expected bit pattern was computed in exact arithmetic during
-//! planning and re-checked through the oracle; none came from the
-//! implementation.
+//! Every expected bit pattern was computed independently in exact
+//! arithmetic; none came from the implementation.
 
 use elementa::f64::fma;
 
@@ -206,4 +205,181 @@ fn fma_is_commutative_bit_for_bit() {
         f64::from_bits(0xBCA0_0000_0000_0001),
     );
     assert_eq!(fma(x, y, z).to_bits(), fma(y, x, z).to_bits());
+}
+
+// ===========================================================================
+// The fast path: Boldo and Melquiond's emulation by rounding to odd
+// ===========================================================================
+//
+// Inside its window `fma` emulates the fused operation with error-free
+// transformations and one sum rounded to odd; outside it the exact path
+// runs. Every expected value below was computed by the exact path and
+// re-checked independently in exact rational arithmetic.
+
+/// 2^k as a double, for -1022 <= k <= 1023.
+fn pow2(k: i32) -> f64 {
+    f64::from_bits(u64::try_from(1023 + k).expect("normal exponent") << 52)
+}
+
+#[test]
+fn fma_rounding_to_odd_counterexample() {
+    // Boldo and Melquiond (2008, p. 465): a·b = 1 - 2^-54 exactly, the
+    // midpoint below 1, so the result depends only on the sign of a tiny c.
+    // Rounding the neglected terms to nearest instead of to odd would give
+    // 1 for both signs.
+    let a = 1.0 + pow2(-27);
+    let b = 1.0 - pow2(-27);
+    let tiny = pow2(-150);
+    assert_bits(fma(a, b, tiny), 1.0_f64.to_bits());
+    assert_bits(fma(a, b, -tiny), 0x3FEF_FFFF_FFFF_FFFF); // 1 - 2^-53
+    assert_bits(fma(-a, b, -tiny), (-1.0_f64).to_bits());
+    assert_bits(fma(-a, b, tiny), 0xBFEF_FFFF_FFFF_FFFF);
+    // With c = 0 the product rounds to nearest on its own: the tie goes to 1.
+    assert_bits(fma(a, b, 0.0), 1.0_f64.to_bits());
+}
+
+#[test]
+fn fma_window_edges() {
+    let cases: [(u64, u64, u64, u64); 6] = [
+        // Ex + Ey = -968, the window's lower edge: the exact error term.
+        (
+            0x21B8_0000_0000_0002,
+            0x21B4_0000_0000_0004,
+            0x837E_0000_0000_0009,
+            0x801F_FFFF_FFFF_FFE0,
+        ),
+        // Ex + Ey = 1021, the upper edge.
+        (
+            0x5FDC_0000_0000_0002,
+            0x5FE8_0000_0000_0004,
+            0xFFB0_0000_0000_0000,
+            0x7FD1_0000_0000_0005,
+        ),
+        // Ex + Ey = 1022, just outside.
+        (
+            0x5FEC_0000_0000_0000,
+            0x5FE8_0000_0000_0000,
+            0xFFB0_0000_0000_0000,
+            0x7FE3_0000_0000_0000,
+        ),
+        // A factor in the top admitted binade (field 2018).
+        (
+            0x7E1F_FFFF_FFFF_FFFF,
+            0x3FF4_CCCC_CCCC_CCCD,
+            0x7E70_0000_0000_0000,
+            0x7E70_A666_6666_6666,
+        ),
+        // z in the top admitted binade (field 2044), and just above it.
+        (
+            0x3FF8_0000_0000_0002,
+            0x3FF8_0000_0000_0003,
+            0xFFBF_FFFF_FFFF_FFFF,
+            0xFFBF_FFFF_FFFF_FFFF,
+        ),
+        (
+            0x3FF8_0000_0000_0002,
+            0x3FF8_0000_0000_0003,
+            0xFFCF_FFFF_FFFF_FFFF,
+            0xFFCF_FFFF_FFFF_FFFF,
+        ),
+    ];
+    for (x, y, z, want) in cases {
+        let (x, y, z) = (f64::from_bits(x), f64::from_bits(y), f64::from_bits(z));
+        assert_bits(fma(x, y, z), want);
+        assert_bits(fma(y, x, z), want);
+    }
+}
+
+#[test]
+fn fma_outside_the_window_where_emulation_would_fail() {
+    // Products below the window, where Dekker's error term is no longer
+    // representable, and a factor above it, where the split overflows: the
+    // emulation would return a wrong result here, the exact path doesn't.
+    let cases: [(u64, u64, u64, u64); 4] = [
+        (
+            0x27AE_20F7_C224_F3CC,
+            0x19C3_2E96_54E2_CDAE,
+            0x8182_0F70_09E2_78C7,
+            0x0000_0000_001F_540F,
+        ),
+        (
+            0x300C_73A9_9EE5_2F06,
+            0x1023_6ED7_E760_66BA,
+            0x8041_473A_443E_9217,
+            0x8000_0000_0000_0000,
+        ),
+        (
+            0x319F_2B41_85BC_31A9,
+            0x0D59_A8FA_7F46_A3C1,
+            0x8000_000C_7F31_2331,
+            0x8000_0000_0000_0000,
+        ),
+        (
+            0x7E44_9FEE_408F_7F41,
+            0x3F66_61FE_C45E_FD0A,
+            0xF833_DA20_6C67_0528,
+            0x7DBC_DA39_9534_8E2F,
+        ),
+    ];
+    for (x, y, z, want) in cases {
+        assert_bits(
+            fma(f64::from_bits(x), f64::from_bits(y), f64::from_bits(z)),
+            want,
+        );
+    }
+}
+
+#[test]
+fn fma_results_past_the_top_overflow_exactly() {
+    assert_bits(
+        fma(1.5 * pow2(1022), 2.0, 1.5 * pow2(1022)),
+        f64::INFINITY.to_bits(),
+    );
+    assert_bits(
+        fma(-1.5 * pow2(1022), 2.0, -1.5 * pow2(1022)),
+        f64::NEG_INFINITY.to_bits(),
+    );
+    assert_bits(fma(f64::MAX, 1.0, f64::MAX), f64::INFINITY.to_bits());
+}
+
+#[test]
+fn fma_zero_shortcuts_keep_every_sign() {
+    let zeros = [0.0_f64, -0.0];
+    let finite = [0.0_f64, -0.0, 1.5, -2.25, f64::from_bits(1), -f64::MAX];
+    // A zero factor: the product is an exact signed zero and one IEEE
+    // addition gives the fused result, including the sign rule for zeros.
+    for x in zeros {
+        for y in finite {
+            for z in finite {
+                assert_bits(fma(x, y, z), (x * y + z).to_bits());
+                assert_bits(fma(y, x, z), (y * x + z).to_bits());
+            }
+        }
+    }
+    // z = ±0 with a nonzero product: the product's own rounding, its
+    // overflow, and the sign of an underflow to zero.
+    for z in zeros {
+        assert_bits(fma(pow2(-600), pow2(-600), z), 0);
+        assert_bits(fma(-pow2(-600), pow2(-600), z), 0x8000_0000_0000_0000);
+        assert_bits(fma(pow2(600), pow2(600), z), f64::INFINITY.to_bits());
+        assert_bits(fma(1.5, 1.5, z), 2.25_f64.to_bits());
+    }
+}
+
+#[test]
+fn fma_exact_cancellation_is_positive_zero() {
+    // An exact product cancelled by z: +0 under round to nearest.
+    for (x, y) in [(1.5, 2.0), (-3.0, 0.25), (pow2(500), pow2(-700))] {
+        assert_bits(fma(x, y, -(x * y)), 0);
+        assert_bits(fma(-x, y, x * y), 0);
+    }
+    // Outside the emulation's window (a subnormal factor) the exact path
+    // decides the cancellation, with the same +0.
+    let t = f64::from_bits(1); // 2^-1074
+    assert_bits(fma(t, 3.0, -3.0 * t), 0);
+    assert_bits(fma(-t, 3.0, 3.0 * t), 0);
+    assert_bits(fma(t, -pow2(40), f64::from_bits(1 << 40)), 0);
+    // An inexact product: z = -RN(x·y) leaves the exact error term.
+    let x = 1.0 + pow2(-52);
+    assert_bits(fma(x, x, -(1.0 + pow2(-51))), pow2(-104).to_bits());
 }

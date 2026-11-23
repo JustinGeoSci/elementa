@@ -16,7 +16,7 @@
 //! limb), giving D = ⌊2^162/M⌋ and the remainder r. Since
 //! 2^108 < 2^162/M <= 2^110, D fits a `u128`, and q = ⌊√D⌋ from
 //! `u128::isqrt` equals ⌊√(2^162/M)⌋ by the identity ⌊√⌊y⌋⌋ = ⌊√y⌋.
-//! q has 55 bits, or 56 when q = 2^55: 53 result bits, a guard bit and
+//! q has 55 bits, or 56 when q = 2^55: 53 result bits, a guard bit, and
 //! one more.
 //!
 //! The sticky flag is exactly "the root is not an integer": if r ≠ 0, then
@@ -28,7 +28,7 @@
 //!
 //! An exact result needs r = 0, so M must divide 2^162: M is 2^52 or
 //! 2^53. M = 2^53 gives D = 2^109, which is not a square, so the sticky
-//! flag is set. Only M = 2^52 — x an exact power of four — gives q = 2^55
+//! flag is set. Only M = 2^52 (x an exact power of four) gives q = 2^55
 //! exactly, a power of two that needs no rounding. Every other result has
 //! the sticky flag set, so `round_parts`' tie branch is never reached from
 //! here. The code passes the exact flag anyway, so correctness does not
@@ -47,7 +47,7 @@ use crate::primitives::repr::{CANONICAL_NAN, EXP_MASK, FRAC_MASK, SIGN_MASK, is_
 
 /// The even power of two divided by the significand: 2^SCALE / M lies in
 /// (2^(SCALE−54), 2^(SCALE−52)], so its integer root has SCALE/2 − 26 or
-/// −27 bits. 162 gives 55 or 56: the 53 result bits, a guard bit and one
+/// −27 bits. 162 gives 55 or 56: the 53 result bits, a guard bit, and one
 /// more. The result exponent is −SCALE/2 − e/2.
 const SCALE: u32 = 162;
 
@@ -57,7 +57,7 @@ const SCALE: u32 = 162;
 ///
 /// Special values follow IEEE §9.2.1 (p. 62) and N3220 F.10.4.9 (p. 532):
 /// `rsqrt(+0)` is +∞, `rsqrt(−0)` is −∞, `rsqrt(+∞)` is +0, and any
-/// negative x other than −0 — −∞ and negative subnormals included — gives
+/// negative x other than −0, −∞ and negative subnormals included, gives
 /// the canonical NaN, as does any NaN input. Every result for a positive
 /// finite input is normal.
 #[doc(alias = "rSqrt")]

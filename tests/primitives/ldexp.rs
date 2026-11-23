@@ -1,7 +1,7 @@
 // tests/primitives/ldexp.rs
 
-//! `ldexp`: explicit bit-exact cases, concentrated where rounding happens —
-//! the subnormal range — and at the overflow boundary.
+//! `ldexp`: explicit bit-exact cases, concentrated where rounding happens
+//! (the subnormal range) and at the overflow boundary.
 
 use elementa::f64::ldexp;
 

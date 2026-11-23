@@ -6,7 +6,7 @@
 //!
 //! The magnitude is decoded to |x| = M·2^e with 2^52 <= M < 2^53
 //! (subnormals shifted up, so e runs from -1126 to 971), then raised to
-//! N = M·2^s where s is 107, 108 or 109, chosen so s ≡ e (mod 3). That
+//! N = M·2^s where s is 107, 108, or 109, chosen so s ≡ e (mod 3). That
 //! puts N in [2^159, 2^162) and makes e - s an exact multiple of 3, so
 //! ∛x = ∛N · 2^((e-s)/3) with no fractional exponent. The residue is
 //! computed on the biased value e + 1128 (a nonnegative number, 1128 =
@@ -34,9 +34,9 @@
 //!
 //! Results run from ∛(2^-1074) = 2^-358 up to ∛MAX < 2^342: always
 //! normal, always finite, so `round_parts`' subnormal and overflow
-//! branches are never reached either. Rounding up can carry q to 2^54 —
-//! `cbrt(2^54 - 2)` has q = 2^54 - 1 and rounds up to 2^18 at the next
-//! binade — and `round_parts` handles that carry. The sign is attached
+//! branches are never reached either. Rounding up can carry q to 2^54
+//! (`cbrt(2^54 - 2)` has q = 2^54 - 1 and rounds up to 2^18 at the next
+//! binade), and `round_parts` handles that carry. The sign is attached
 //! to the finished magnitude, so odd symmetry, `cbrt(-x) = -cbrt(x)`,
 //! is exact bit for bit.
 

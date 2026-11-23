@@ -153,14 +153,14 @@ mod tests {
         }));
     }
 
-    /// The extreme product this step's caller can form.
+    /// The largest product any caller forms.
     #[test]
     fn u256_extreme_product_is_exact() {
         let a: u128 = (1 << 108) - 1;
         let b: u64 = (1 << 54) - 1;
         let got = U256::mul_u128_u64(a, b);
         // (2^108 - 1)(2^54 - 1) = 2^162 - 2^108 - 2^54 + 1, limbs computed
-        // by exact integer arithmetic during the build session.
+        // independently by exact integer arithmetic.
         let want = U256 {
             limbs: [
                 0xFFC0_0000_0000_0001,

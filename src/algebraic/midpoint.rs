@@ -34,7 +34,7 @@
 //! `midpoint(−2^−1074, 0) = −0`. An exactly zero sum follows IEEE 754-2019
 //! §6.3: two zeros of the same sign keep it, and every other exact zero sum
 //! is +0, so only `midpoint(−0, −0)` is −0. The special cases are checked
-//! in order — NaN, then opposite infinities, then a single infinity — so
+//! in order (NaN, then opposite infinities, then a single infinity), so
 //! every special input falls into exactly one rule. The two placements are
 //! symmetric in x and y, and for x = y the accumulator holds x exactly, so
 //! `midpoint(x, x) = x`.

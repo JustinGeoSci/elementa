@@ -1,6 +1,6 @@
 [package]
 name = "elementa"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
@@ -15,6 +15,7 @@ include = [
     "src/**",
     "tests/primitives/**",
     "tests/algebraic/**",
+    "tests/transcendental/**",
     "README.md",
     "CHANGELOG.md",
     "LICENSE-MIT",
@@ -39,6 +40,10 @@ path = "tests/algebraic/main.rs"
 [[test]]
 name = "primitives"
 path = "tests/primitives/main.rs"
+
+[[test]]
+name = "transcendental"
+path = "tests/transcendental/main.rs"
 
 [lints.clippy]
 unwrap_used = "deny"

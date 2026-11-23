@@ -7,14 +7,14 @@
 //! The comparison is numeric, so `x > y` is false for (+0, -0) and for
 //! equal values generally, and every such pair returns +0 before any
 //! arithmetic. Infinities are decided next: with x > y already known, an
-//! infinite operand means the exact difference is +infinity — that covers
-//! (+inf, finite), (finite, -inf) and (+inf, -inf).
+//! infinite operand means the exact difference is +infinity, which covers
+//! (+inf, finite), (finite, -inf), and (+inf, -inf).
 //!
 //! What remains is finite x > y. Both are placed in the exact accumulator
 //! by raw significand and raw exponent (every placement exact; see the
 //! accumulator's documentation), y with its sign flipped, so the
-//! accumulator holds the exact difference x - y > 0 — a sum of two
-//! doubles, far inside the accumulator's bound. `round_pack` then rounds
+//! accumulator holds the exact difference x - y > 0, a sum of two
+//! doubles far inside the accumulator's bound. `round_pack` then rounds
 //! that exact value once, to nearest with ties to even, handling the
 //! subnormal widths, the carry into the smallest normal, and the overflow
 //! threshold (`fdim(MAX, -MAX)` = 2^1025 - 2^972 rounds to +infinity, and
@@ -55,8 +55,8 @@ const fn place(acc: &mut Exact, x: f64, negate: bool) {
 /// otherwise.
 ///
 /// This is C23's `fdim` (N3220 §7.12.12.1, pp. 269-270; Annex F.10.9.1
-/// adds no further requirements): NaN in, canonical NaN out; x ≤ y —
-/// numerically, so (+0, −0) and equal infinities count as equal — gives
+/// adds no further requirements): NaN in, canonical NaN out; x ≤ y
+/// (numerically, so (+0, −0) and equal infinities count as equal) gives
 /// +0; and x > y gives x − y, rounded once to nearest, ties to even, with
 /// overflow to +∞ per IEEE 754-2019 §4.3.1 (p. 27). The result is never
 /// negative: −0 cannot occur, because the subtraction path requires x > y.

@@ -2,8 +2,8 @@
 
 //! `hypotn`: the correctly rounded Euclidean norm of a slice.
 //!
-//! Every expected value was computed in exact arithmetic during planning
-//! and re-checked through the oracle; none came from the implementation.
+//! Every expected value was computed independently in exact arithmetic;
+//! none came from the implementation.
 
 use elementa::f64::{hypot, hypot3, hypotn};
 

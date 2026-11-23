@@ -4,7 +4,7 @@
 //!
 //! `elementa` works on IEEE 754 binary64 (`f64`) values. The name follows
 //! Euclid's *Elementa*: the elements other things are built from. Its
-//! functions fall into two groups today:
+//! functions fall into three groups today:
 //!
 //! - **Exact primitives**: operations whose result is always representable,
 //!   such as decomposition into significand and exponent, stepping to the
@@ -12,9 +12,14 @@
 //!   minimum and maximum.
 //! - **Correctly rounded algebraic functions**: functions such as the square
 //!   root, whose exact result is rounded once, to the nearest `f64`.
+//! - **Correctly rounded transcendental functions**: the exponential and
+//!   logarithm with their `expm1` and `log1p` variants, and the hyperbolic
+//!   functions and their inverses. Each is evaluated by a fast path with a
+//!   rigorous error bound and a rounding test, backed by a 192-bit accurate
+//!   path whose precision is proven sufficient by published worst-case data.
 //!
-//! Elementary transcendental functions (the exponential, logarithmic,
-//! circular and hyperbolic families) will be added under the same guarantees.
+//! The circular functions and their inverses will be added under the same
+//! guarantees.
 //!
 //! # Guarantees
 //!
@@ -35,7 +40,7 @@
 //!   are `copysign` and `fabs`, which follow IEEE 754 `copySign` and `abs`
 //!   and keep the payload of their first argument.
 //! - **Total functions.** No function panics on any input, including NaN,
-//!   infinities and subnormals. Exceptional input yields a documented value.
+//!   infinities, and subnormals. Exceptional input yields a documented value.
 //! - **`no_std`, no allocator, no `unsafe` code.**
 //!
 //! # Targets outside the guarantee
@@ -50,3 +55,4 @@ pub mod f64;
 
 mod algebraic;
 mod primitives;
+mod transcendental;

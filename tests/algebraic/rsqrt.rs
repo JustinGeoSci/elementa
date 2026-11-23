@@ -2,9 +2,9 @@
 
 //! `rsqrt`: the correctly rounded reciprocal square root.
 //!
-//! The expected bit patterns for irrational results were computed in
-//! exact integer arithmetic during planning and re-checked through the
-//! oracle in this step; none came from the implementation.
+//! The expected bit patterns for irrational results were computed
+//! independently in exact integer arithmetic; none came from the
+//! implementation.
 
 use elementa::f64::rsqrt;
 

@@ -16,7 +16,7 @@
 //! and so is every value these functions produce: the truncation remainder
 //! R·2^scale, and the corrected remainder (My − R)·2^scale. Each result is
 //! also smaller in magnitude than |y| ≤ MAX. A multiple of the quantum
-//! below MAX is exactly a double — subnormal results included — which is
+//! below MAX is exactly a double, subnormal results included, which is
 //! why `compose` may shift right past 2^−1074: every bit it shifts out is
 //! provably zero.
 //!
@@ -234,8 +234,8 @@ pub const fn remainder(x: f64, y: f64) -> f64 {
 /// The IEEE remainder together with the low bits of the quotient, exact.
 ///
 /// The remainder is bit-identical to [`remainder`]'s. The stored integer is
-/// the low 31 bits of |n| — n being the integer nearest x/y, ties to even,
-/// the same n the remainder is built from — negated when x and y have
+/// the low 31 bits of |n| (n being the integer nearest x/y, ties to even,
+/// the same n the remainder is built from), negated when x and y have
 /// opposite signs, and 0 whenever those 31 bits are zero (C requires the
 /// sign only for a nonzero stored value). C23 `remquo` (N3220 §7.12.10.3,
 /// p. 266; Annex F.10.7.3, p. 534) requires at least 3 quotient bits; 31
@@ -294,8 +294,8 @@ const fn place_signed(acc: &mut Exact, bits: u64) {
 /// modulo |y|, correctly rounded.
 ///
 /// It is `std`'s `f64::rem_euclid` formula, computed exactly:
-/// r = `fmod(x, y)` (exact, with x's sign); a NaN r — a NaN input, an
-/// infinite x or a zero y — gives the canonical NaN; a negative r becomes
+/// r = `fmod(x, y)` (exact, with x's sign); a NaN r (a NaN input, an
+/// infinite x, or a zero y) gives the canonical NaN; a negative r becomes
 /// r + |y|, formed exactly in the accumulator and rounded once; any other r
 /// is returned as it is.
 ///

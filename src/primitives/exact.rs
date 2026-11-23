@@ -2,8 +2,8 @@
 
 //! A fixed-point exact accumulator, private to the crate.
 //!
-//! The accumulator holds an integer multiple of 2^-2148 — the smallest
-//! nonzero product of two doubles, 2^-1074 x 2^-1074 — so every double, and
+//! The accumulator holds an integer multiple of 2^-2148 (the smallest
+//! nonzero product of two doubles, 2^-1074 x 2^-1074), so every double, and
 //! every product or square of doubles, lands on a whole bit when placed by
 //! its raw significand at its raw exponent. Raw placement matters: a
 //! subnormal's raw exponent is -1074 and its significand carries no
@@ -13,7 +13,7 @@
 //!
 //! **Size: 67 limbs of 64 bits (4,288 bits).** The largest magnitude any
 //! caller forms is a sum of at most 2^64 squares each below 2^2048, which
-//! stays below 2^2112 — bit 4,260 above the least significant bit — so the
+//! stays below 2^2112 (bit 4,260 above the least significant bit), so the
 //! remaining bits are headroom and the sign. Each caller's own bound is
 //! restated where it accumulates.
 //!
@@ -24,8 +24,8 @@
 //! `window`) negate a copy when the value is negative.
 //!
 //! **Rounding** happens exactly once, in [`round_pack`]: the exact value
-//! goes straight to its final precision — 53 bits for a normal result,
-//! fewer for a subnormal one — with one guard bit and a sticky flag that
+//! goes straight to its final precision (53 bits for a normal result,
+//! fewer for a subnormal one) with one guard bit and a sticky flag that
 //! is true exactly when any lower magnitude bit is set. That makes
 //! round-to-nearest-even decidable, exact ties included, and leaves no
 //! intermediate rounding to double-round through. The overflow check
@@ -34,10 +34,9 @@
 //! after the rounding carry. A subnormal that rounds up to 2^-1022 becomes
 //! the smallest normal, the same carry `ldexp` handles.
 //!
-//! The sign of the packed result is the accumulator's own sign — a
-//! departure from the planning sketch, which passed the sign alongside;
-//! the accumulator already knows it, so a separate argument could only
-//! disagree with it.
+//! The sign of the packed result is the accumulator's own sign. It is not
+//! passed alongside: the accumulator already knows it, so a separate
+//! argument could only disagree with it.
 
 use crate::primitives::repr::FRAC_MASK;
 
@@ -311,7 +310,7 @@ pub(crate) const fn round_pack(acc: &Exact, adj: i64) -> f64 {
 /// round-to-nearest-even.
 ///
 /// This is `round_pack`'s sibling for callers that already hold a compact
-/// significand with a sticky flag — the square-root extraction — rather
+/// significand with a sticky flag (the square-root extraction) rather
 /// than a full accumulator. The rounding core is the same shape: the top
 /// bit fixes the unbiased exponent; results past the overflow threshold
 /// return +infinity and results below half the smallest subnormal return
@@ -378,6 +377,78 @@ pub(crate) const fn round_parts(sig: u128, exp: i64, sticky: bool) -> f64 {
 }
 
 // ===========================================================================
+// Test support: exact placement of doubles and products of doubles
+// ===========================================================================
+
+/// The raw (signed significand, exponent of its unit) of a finite double:
+/// x = sign · sig · 2^exp, with a subnormal at its raw exponent −1074 and
+/// no implicit bit, so every double lands on the accumulator's grid.
+#[cfg(test)]
+fn raw_parts(x: f64) -> (bool, u64, i64) {
+    let bits = x.to_bits();
+    let ef = (bits >> 52) & 0x7FF;
+    let frac = bits & FRAC_MASK;
+    #[allow(clippy::cast_possible_wrap, reason = "ef <= 2046")]
+    let (sig, exp) = if ef == 0 {
+        (frac, -1074_i64)
+    } else {
+        (frac | 1 << 52, ef as i64 - 1075)
+    };
+    (bits >> 63 == 1, sig, exp)
+}
+
+/// Exact placement of doubles and products of doubles, for the self-checks
+/// across the crate that use this accumulator as their exact reference: a
+/// sum of such terms is held without any rounding, so a computed result
+/// can be compared with the true value bit for bit. Test-only; the library
+/// paths place their operands directly.
+#[cfg(test)]
+impl Exact {
+    /// Adds ±x exactly. x must be finite.
+    pub(crate) fn add_f64(&mut self, x: f64, negate: bool) {
+        assert!(x.is_finite(), "add_f64: {x:e} is not finite");
+        let (neg, sig, exp) = raw_parts(x);
+        if sig != 0 {
+            // exp >= -1074, so the shift is at least 1074.
+            self.add(
+                neg ^ negate,
+                u128::from(sig),
+                u32::try_from(exp - BIAS).expect("on the grid"),
+            );
+        }
+    }
+
+    /// Adds ±x·y exactly. x and y must be finite. The significand product
+    /// is below 2^106 and the exponent sum at least −2148, the
+    /// accumulator's unit.
+    pub(crate) fn add_product(&mut self, x: f64, y: f64, negate: bool) {
+        assert!(
+            x.is_finite() && y.is_finite(),
+            "add_product: nonfinite operand"
+        );
+        let (nx, sx, ex) = raw_parts(x);
+        let (ny, sy, ey) = raw_parts(y);
+        if sx != 0 && sy != 0 {
+            self.add(
+                nx ^ ny ^ negate,
+                u128::from(sx) * u128::from(sy),
+                u32::try_from(ex + ey - BIAS).expect("on the grid"),
+            );
+        }
+    }
+
+    /// ⌊log₂ |value|⌋, or `None` for zero: the exponent e with
+    /// 2^e ≤ |value| < 2^(e+1).
+    pub(crate) fn exponent(&self) -> Option<i64> {
+        if self.is_zero() {
+            None
+        } else {
+            Some(i64::from(self.top_bit()) + BIAS)
+        }
+    }
+}
+
+// ===========================================================================
 // Self-checks: edges the oracle reaches only indirectly
 // ===========================================================================
 
@@ -387,18 +458,7 @@ mod tests {
 
     /// Places a double by its raw significand at its raw exponent.
     fn place(acc: &mut Exact, x: f64, negate: bool) {
-        let bits = x.to_bits();
-        let ef = (bits >> 52) & 0x7FF;
-        let frac = bits & 0x000F_FFFF_FFFF_FFFF;
-        #[allow(clippy::cast_possible_wrap)] // ef <= 2046
-        let (sig, re) = if ef == 0 {
-            (frac, -1074_i64)
-        } else {
-            (frac | 1 << 52, ef as i64 - 1075)
-        };
-        let neg = (bits >> 63 == 1) ^ negate;
-        #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)] // 1074..=3119
-        acc.add(neg, u128::from(sig), (re + 2148) as u32);
+        acc.add_f64(x, negate);
     }
 
     fn pack1(x: f64, y_negated: f64) -> u64 {

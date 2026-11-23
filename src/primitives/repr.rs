@@ -3,7 +3,7 @@
 //! Private bit-field constants and helpers for the IEEE 754 binary64
 //! representation.
 //!
-//! A binary64 value is one sign bit, an 11-bit biased exponent E and a
+//! A binary64 value is one sign bit, an 11-bit biased exponent E, and a
 //! 52-bit fraction F. For E ≥ 1 the value is ±(2^52 | F)·2^(E−1075); for
 //! E = 0 it is ±F·2^−1074 (subnormal or zero). Everything here is bit
 //! manipulation and integer arithmetic, which Rust guarantees `to_bits` and
@@ -64,7 +64,7 @@ pub(crate) const fn is_nan(bits: u64) -> bool {
 /// is [−1126, 971]: −1126 for the smallest subnormal (52 extra shifts below
 /// −1074) and 971 for the largest finite values.
 ///
-/// The caller must exclude zeros, infinities and NaNs.
+/// The caller must exclude zeros, infinities, and NaNs.
 #[allow(clippy::cast_possible_wrap)] // e_field ≤ 0x7FF and shift ≤ 52: no wrap
 #[inline]
 pub(crate) const fn normalize(bits: u64) -> (u64, i64) {

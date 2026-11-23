@@ -5,6 +5,7 @@
 //! above it.
 
 pub(crate) mod cbrt;
+pub(crate) mod eft;
 pub(crate) mod fma;
 pub(crate) mod hypot;
 pub(crate) mod midpoint;

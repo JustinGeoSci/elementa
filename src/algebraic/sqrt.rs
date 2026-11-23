@@ -21,7 +21,7 @@
 //! N = q² with q odd.
 //!
 //! **Ties are impossible.** N = M·2^54 is divisible by 2^54. If N = q²,
-//! then q² is even, so q is even — contradicting q odd. So when g = 1 the
+//! then q² is even, so q is even, which contradicts q odd. So when g = 1 the
 //! fraction is strictly above 1/2, rounding up is exactly round-to-nearest,
 //! and the "even" part of round-to-nearest-even never applies.
 //!
@@ -34,7 +34,7 @@
 //! unreachable and is not written.
 //!
 //! **The result is always normal.** sig ≥ 2^52 because q ≥ 2^53, and the
-//! result exponent (e − 52)/2 — an exact integer, since e is even — ranges
+//! result exponent (e − 52)/2 (an exact integer, since e is even) ranges
 //! from (−1126 − 52)/2 = −589 for √2^−1074 = 2^−537 up to (970 − 52)/2 =
 //! 459 for √`MAX`, both far inside the normal exponent range [−1074, 971]
 //! of a significand in [2^52, 2^53). Composition is therefore a bare
@@ -68,9 +68,8 @@
 //!   every product in exact `u128` arithmetic: q + 1 < 2^54 + `UP_STEPS`,
 //!   so (q + 1)² < 2^109.
 //! - **The final test decides.** q² ≤ N < (q + 1)² defines ⌊√N⌋ uniquely.
-//!   If it holds, q is the root. If not — the estimate was too far off for
-//!   the step limits — the exact `u128::isqrt` computes it, as it always
-//!   did before. So q is the exact root whatever the estimate returns, and
+//!   If it holds, q is the root. If not (the estimate was too far off for
+//!   the step limits), the exact `u128::isqrt` computes it. So q is the exact root whatever the estimate returns, and
 //!   a wrong estimate costs time and nothing else.
 //!
 //! The number of correction steps is **measured**, not proven: a library
@@ -80,8 +79,8 @@
 //! below the root. The worst case is bounded either way: a fixed number of
 //! multiplications plus one `isqrt`.
 //!
-//! The prelude reads bits only — the sign bit and exponent field decide
-//! NaN, infinities, zeros and negatives — so −0 is caught by its sign bit
+//! The prelude reads bits only (the sign bit and exponent field decide
+//! NaN, infinities, zeros, and negatives), so −0 is caught by its sign bit
 //! as a zero, never as a negative number, and no float comparison can
 //! quiet a signaling NaN on the way.
 
@@ -94,8 +93,8 @@ use crate::primitives::repr::{CANONICAL_NAN, EXP_MASK, FRAC_MASK, SIGN_MASK, is_
 /// The square root, correctly rounded in round-to-nearest-even.
 ///
 /// This is IEEE 754-2019 `squareRoot` (§5.4.1, p. 33): correctly rounded
-/// for every positive finite input, `sqrt(±0)` is ±0 — the sign of −0 is
-/// kept, per §6.3 (p. 50) — and `sqrt(+∞)` is +∞ (N3220 F.10.4.10,
+/// for every positive finite input, `sqrt(±0)` is ±0 (the sign of −0 is
+/// kept, per §6.3, p. 50), and `sqrt(+∞)` is +∞ (N3220 F.10.4.10,
 /// p. 532). Any negative input, −∞ and negative subnormals included, is
 /// invalid (IEEE §7.2(g), p. 52) and returns the canonical NaN, as does any
 /// NaN input (the crate's canonical quiet NaN). C23's `sqrt` is

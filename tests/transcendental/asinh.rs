@@ -1,0 +1,382 @@
+// tests/transcendental/asinh.rs
+
+//! The shipped tests for `asinh`: special values, the deepest cases of the published data, and Lefèvre and Muller's Table 17, oddness, the powers of two under the tiny threshold, inputs where the large-argument correction decides the rounding, and every code-path seam (the 32 doubles on each side of the tiny threshold, the large-argument switch, and the point where t crosses the log1p kernel's 2⁻⁸ switch), against results decided by
+//! an independent multiple-precision oracle.
+
+use elementa::f64::asinh;
+
+const CANONICAL_NAN: u64 = 0x7FF8_0000_0000_0000;
+
+fn check(x_bits: u64, want_bits: u64) {
+    let got = asinh(f64::from_bits(x_bits)).to_bits();
+    assert_eq!(
+        got, want_bits,
+        "asinh({x_bits:#018X}) = {got:#018X}, want {want_bits:#018X}"
+    );
+}
+
+/// Both signs: `asinh` is odd, and the negation is exact.
+fn check_odd(x_bits: u64, want_bits: u64) {
+    check(x_bits, want_bits);
+    check(x_bits ^ (1 << 63), want_bits ^ (1 << 63));
+}
+
+#[test]
+fn asinh_nan_inputs_give_the_canonical_nan() {
+    for bits in [
+        0x7FF8_0000_0000_0000_u64,
+        0xFFF8_0000_0000_0000,
+        0x7FF8_0000_0000_BEEF,
+        0x7FF0_0000_0000_0001,
+    ] {
+        check(bits, CANONICAL_NAN);
+    }
+}
+
+#[test]
+fn asinh_zeros_and_infinities_keep_their_sign() {
+    check_odd(0x0000_0000_0000_0000, 0x0000_0000_0000_0000);
+    check_odd(0x7FF0_0000_0000_0000, 0x7FF0_0000_0000_0000);
+}
+
+#[test]
+fn asinh_tiny_arguments_round_to_x() {
+    for bits in [
+        0x0000_0000_0000_0001_u64, // the smallest subnormal
+        0x0010_0000_0000_0000,     // the smallest normal
+        0x01A5_6E1F_C2F8_F359,     // 1e-300
+        0x3E50_0000_0000_0000,     // 2^-26
+        0x3E57_1374_4912_3EF6,     // asinh.wc's range start: still rounds to x
+    ] {
+        check_odd(bits, bits);
+    }
+}
+
+/// The powers of two at and below 2⁻²⁶: asinh x lies below x, and at
+/// x = 2⁻ᵏ the double below sits only ulp/4 away, so these are the inputs
+/// where the halved gap matters; each must still round to itself.
+#[test]
+fn asinh_powers_of_two_below_the_threshold_round_to_x() {
+    for k in 26..=40_u64 {
+        let bits = (1023 - k) << 52;
+        check_odd(bits, bits);
+    }
+}
+
+/// Ordinary arguments: 1/2, 1, 10, and 2⁻²⁶.
+static ORDINARY: [(u64, u64); 4] = [
+    (0x3FE0_0000_0000_0000, 0x3FDE_CC2C_AEC5_160A),
+    (0x3FF0_0000_0000_0000, 0x3FEC_3436_6179_D427),
+    (0x4024_0000_0000_0000, 0x4007_FC5C_506D_2BDB),
+    (0x3E50_0000_0000_0000, 0x3E50_0000_0000_0000),
+];
+
+#[test]
+fn asinh_ordinary_arguments() {
+    for &(x, want) in &ORDINARY {
+        check_odd(x, want);
+    }
+}
+
+/// The deepest cases of the CORE-MATH data (run 72, the search's maximum,
+/// down through the deepest at large arguments), Lefèvre and Muller's Table 17
+/// (2003, p. 23), the threshold double, the first double past the large-
+/// argument switch, and MAX.
+static HARD: [(u64, u64); 12] = [
+    (0x3EBE_0000_0000_0FD2, 0x3EBD_FFFF_FFFF_FE3E),
+    (0x3ECE_0000_0000_3F48, 0x3ECD_FFFF_FFFF_F8F8),
+    (0x3F88_7239_BBD7_8F6E, 0x3F88_7213_B0D6_0CCF),
+    (0x400F_D263_4CA3_C97C, 0x4000_B6E1_30C4_28A0),
+    (0x4265_C452_E0E3_7569, 0x403C_089F_CF16_6171),
+    (0x6A46_2A88_6136_29B6, 0x407D_6479_EBA7_C971),
+    (0x4F3C_9081_0D35_4618, 0x4065_4CD1_FEA7_663A),
+    (0x68E8_670D_E0B6_8CAD, 0x407C_7206_C1B7_53E4),
+    (0x4549_1EC4_412C_344F, 0x404E_07E7_1BFC_F06F),
+    (0x3E57_1374_4912_3EF7, 0x3E57_1374_4912_3EF6),
+    (0x4190_0000_0000_0001, 0x4032_B708_8723_20E2),
+    (0x7FEF_FFFF_FFFF_FFFF, 0x4086_33CE_8FB9_F87E),
+];
+
+#[test]
+fn asinh_published_worst_cases() {
+    for &(x, want) in &HARD {
+        check_odd(x, want);
+    }
+}
+
+/// All five cases of Lefèvre and Muller's Table 17 (2003, p. 23).
+static TABLE_17: [(u64, u64); 5] = [
+    (0x3EBE_0000_0000_0FD2, 0x3EBD_FFFF_FFFF_FE3E),
+    (0x3F88_7239_BBD7_8F6E, 0x3F88_7213_B0D6_0CCF),
+    (0x400F_D263_4CA3_C97C, 0x4000_B6E1_30C4_28A0),
+    (0x4265_C452_E0E3_7569, 0x403C_089F_CF16_6171),
+    (0x6A46_2A88_6136_29B6, 0x407D_6479_EBA7_C971),
+];
+
+#[test]
+fn asinh_lefevre_muller_table_17() {
+    for &(x, want) in &TABLE_17 {
+        check_odd(x, want);
+    }
+}
+
+/// Inputs just above the large-argument switch where the term 1/(4a²)
+/// decides the rounding: without it the fast path would confidently return
+/// the neighboring double.
+static BIG_CORRECTION: [(u64, u64); 3] = [
+    (0x4190_AE65_FE3B_890C, 0x4032_C1B5_21F5_1CC3),
+    (0x4190_F499_4093_F6DF, 0x4032_C5E1_B4EE_39A2),
+    (0x4190_F92E_9CCE_A099, 0x4032_C626_DF6B_BA2E),
+];
+
+#[test]
+fn asinh_large_arguments_need_the_correction_term() {
+    for &(x, want) in &BIG_CORRECTION {
+        check_odd(x, want);
+    }
+}
+
+/// Relative precision just above the tiny threshold: the results sit one to
+/// a few ulps below x, which a path that loses relative precision near 0
+/// would miss.
+static NEAR_ZERO: [(u64, u64); 3] = [
+    (0x3E57_1374_4912_3EF7, 0x3E57_1374_4912_3EF6),
+    (0x3E60_0000_0000_0000, 0x3E5F_FFFF_FFFF_FFFF),
+    (0x3E70_0000_0000_0000, 0x3E6F_FFFF_FFFF_FFFB),
+];
+
+#[test]
+fn asinh_keeps_relative_precision_near_zero() {
+    for &(x, want) in &NEAR_ZERO {
+        check_odd(x, want);
+    }
+}
+
+/// The tiny threshold and 32 doubles each side.
+static SEAM_TINY: [(u64, u64); 65] = [
+    (0x3E57_1374_4912_3ED7, 0x3E57_1374_4912_3ED7),
+    (0x3E57_1374_4912_3ED8, 0x3E57_1374_4912_3ED8),
+    (0x3E57_1374_4912_3ED9, 0x3E57_1374_4912_3ED9),
+    (0x3E57_1374_4912_3EDA, 0x3E57_1374_4912_3EDA),
+    (0x3E57_1374_4912_3EDB, 0x3E57_1374_4912_3EDB),
+    (0x3E57_1374_4912_3EDC, 0x3E57_1374_4912_3EDC),
+    (0x3E57_1374_4912_3EDD, 0x3E57_1374_4912_3EDD),
+    (0x3E57_1374_4912_3EDE, 0x3E57_1374_4912_3EDE),
+    (0x3E57_1374_4912_3EDF, 0x3E57_1374_4912_3EDF),
+    (0x3E57_1374_4912_3EE0, 0x3E57_1374_4912_3EE0),
+    (0x3E57_1374_4912_3EE1, 0x3E57_1374_4912_3EE1),
+    (0x3E57_1374_4912_3EE2, 0x3E57_1374_4912_3EE2),
+    (0x3E57_1374_4912_3EE3, 0x3E57_1374_4912_3EE3),
+    (0x3E57_1374_4912_3EE4, 0x3E57_1374_4912_3EE4),
+    (0x3E57_1374_4912_3EE5, 0x3E57_1374_4912_3EE5),
+    (0x3E57_1374_4912_3EE6, 0x3E57_1374_4912_3EE6),
+    (0x3E57_1374_4912_3EE7, 0x3E57_1374_4912_3EE7),
+    (0x3E57_1374_4912_3EE8, 0x3E57_1374_4912_3EE8),
+    (0x3E57_1374_4912_3EE9, 0x3E57_1374_4912_3EE9),
+    (0x3E57_1374_4912_3EEA, 0x3E57_1374_4912_3EEA),
+    (0x3E57_1374_4912_3EEB, 0x3E57_1374_4912_3EEB),
+    (0x3E57_1374_4912_3EEC, 0x3E57_1374_4912_3EEC),
+    (0x3E57_1374_4912_3EED, 0x3E57_1374_4912_3EED),
+    (0x3E57_1374_4912_3EEE, 0x3E57_1374_4912_3EEE),
+    (0x3E57_1374_4912_3EEF, 0x3E57_1374_4912_3EEF),
+    (0x3E57_1374_4912_3EF0, 0x3E57_1374_4912_3EF0),
+    (0x3E57_1374_4912_3EF1, 0x3E57_1374_4912_3EF1),
+    (0x3E57_1374_4912_3EF2, 0x3E57_1374_4912_3EF2),
+    (0x3E57_1374_4912_3EF3, 0x3E57_1374_4912_3EF3),
+    (0x3E57_1374_4912_3EF4, 0x3E57_1374_4912_3EF4),
+    (0x3E57_1374_4912_3EF5, 0x3E57_1374_4912_3EF5),
+    (0x3E57_1374_4912_3EF6, 0x3E57_1374_4912_3EF6),
+    (0x3E57_1374_4912_3EF7, 0x3E57_1374_4912_3EF6),
+    (0x3E57_1374_4912_3EF8, 0x3E57_1374_4912_3EF7),
+    (0x3E57_1374_4912_3EF9, 0x3E57_1374_4912_3EF8),
+    (0x3E57_1374_4912_3EFA, 0x3E57_1374_4912_3EF9),
+    (0x3E57_1374_4912_3EFB, 0x3E57_1374_4912_3EFA),
+    (0x3E57_1374_4912_3EFC, 0x3E57_1374_4912_3EFB),
+    (0x3E57_1374_4912_3EFD, 0x3E57_1374_4912_3EFC),
+    (0x3E57_1374_4912_3EFE, 0x3E57_1374_4912_3EFD),
+    (0x3E57_1374_4912_3EFF, 0x3E57_1374_4912_3EFE),
+    (0x3E57_1374_4912_3F00, 0x3E57_1374_4912_3EFF),
+    (0x3E57_1374_4912_3F01, 0x3E57_1374_4912_3F00),
+    (0x3E57_1374_4912_3F02, 0x3E57_1374_4912_3F01),
+    (0x3E57_1374_4912_3F03, 0x3E57_1374_4912_3F02),
+    (0x3E57_1374_4912_3F04, 0x3E57_1374_4912_3F03),
+    (0x3E57_1374_4912_3F05, 0x3E57_1374_4912_3F04),
+    (0x3E57_1374_4912_3F06, 0x3E57_1374_4912_3F05),
+    (0x3E57_1374_4912_3F07, 0x3E57_1374_4912_3F06),
+    (0x3E57_1374_4912_3F08, 0x3E57_1374_4912_3F07),
+    (0x3E57_1374_4912_3F09, 0x3E57_1374_4912_3F08),
+    (0x3E57_1374_4912_3F0A, 0x3E57_1374_4912_3F09),
+    (0x3E57_1374_4912_3F0B, 0x3E57_1374_4912_3F0A),
+    (0x3E57_1374_4912_3F0C, 0x3E57_1374_4912_3F0B),
+    (0x3E57_1374_4912_3F0D, 0x3E57_1374_4912_3F0C),
+    (0x3E57_1374_4912_3F0E, 0x3E57_1374_4912_3F0D),
+    (0x3E57_1374_4912_3F0F, 0x3E57_1374_4912_3F0E),
+    (0x3E57_1374_4912_3F10, 0x3E57_1374_4912_3F0F),
+    (0x3E57_1374_4912_3F11, 0x3E57_1374_4912_3F10),
+    (0x3E57_1374_4912_3F12, 0x3E57_1374_4912_3F11),
+    (0x3E57_1374_4912_3F13, 0x3E57_1374_4912_3F12),
+    (0x3E57_1374_4912_3F14, 0x3E57_1374_4912_3F13),
+    (0x3E57_1374_4912_3F15, 0x3E57_1374_4912_3F14),
+    (0x3E57_1374_4912_3F16, 0x3E57_1374_4912_3F15),
+    (0x3E57_1374_4912_3F17, 0x3E57_1374_4912_3F16),
+];
+
+#[test]
+fn asinh_tiny_seam_doubles() {
+    for &(x, want) in &SEAM_TINY {
+        check_odd(x, want);
+    }
+}
+
+/// The large-argument switch 2²⁶ and 32 doubles each side.
+static SEAM_BIG: [(u64, u64); 65] = [
+    (0x418F_FFFF_FFFF_FFE0, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFE1, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFE2, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFE3, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFE4, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFE5, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFE6, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFE7, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFE8, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFE9, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFEA, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFEB, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFEC, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFED, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFEE, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFEF, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFF0, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFF1, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFF2, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFF3, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFF4, 0x4032_B708_8723_20E1),
+    (0x418F_FFFF_FFFF_FFF5, 0x4032_B708_8723_20E2),
+    (0x418F_FFFF_FFFF_FFF6, 0x4032_B708_8723_20E2),
+    (0x418F_FFFF_FFFF_FFF7, 0x4032_B708_8723_20E2),
+    (0x418F_FFFF_FFFF_FFF8, 0x4032_B708_8723_20E2),
+    (0x418F_FFFF_FFFF_FFF9, 0x4032_B708_8723_20E2),
+    (0x418F_FFFF_FFFF_FFFA, 0x4032_B708_8723_20E2),
+    (0x418F_FFFF_FFFF_FFFB, 0x4032_B708_8723_20E2),
+    (0x418F_FFFF_FFFF_FFFC, 0x4032_B708_8723_20E2),
+    (0x418F_FFFF_FFFF_FFFD, 0x4032_B708_8723_20E2),
+    (0x418F_FFFF_FFFF_FFFE, 0x4032_B708_8723_20E2),
+    (0x418F_FFFF_FFFF_FFFF, 0x4032_B708_8723_20E2),
+    (0x4190_0000_0000_0000, 0x4032_B708_8723_20E2),
+    (0x4190_0000_0000_0001, 0x4032_B708_8723_20E2),
+    (0x4190_0000_0000_0002, 0x4032_B708_8723_20E2),
+    (0x4190_0000_0000_0003, 0x4032_B708_8723_20E2),
+    (0x4190_0000_0000_0004, 0x4032_B708_8723_20E2),
+    (0x4190_0000_0000_0005, 0x4032_B708_8723_20E2),
+    (0x4190_0000_0000_0006, 0x4032_B708_8723_20E2),
+    (0x4190_0000_0000_0007, 0x4032_B708_8723_20E2),
+    (0x4190_0000_0000_0008, 0x4032_B708_8723_20E2),
+    (0x4190_0000_0000_0009, 0x4032_B708_8723_20E2),
+    (0x4190_0000_0000_000A, 0x4032_B708_8723_20E2),
+    (0x4190_0000_0000_000B, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_000C, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_000D, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_000E, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_000F, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_0010, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_0011, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_0012, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_0013, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_0014, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_0015, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_0016, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_0017, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_0018, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_0019, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_001A, 0x4032_B708_8723_20E3),
+    (0x4190_0000_0000_001B, 0x4032_B708_8723_20E4),
+    (0x4190_0000_0000_001C, 0x4032_B708_8723_20E4),
+    (0x4190_0000_0000_001D, 0x4032_B708_8723_20E4),
+    (0x4190_0000_0000_001E, 0x4032_B708_8723_20E4),
+    (0x4190_0000_0000_001F, 0x4032_B708_8723_20E4),
+    (0x4190_0000_0000_0020, 0x4032_B708_8723_20E4),
+];
+
+#[test]
+fn asinh_large_branch_seam_doubles() {
+    for &(x, want) in &SEAM_BIG {
+        check_odd(x, want);
+    }
+}
+
+/// sinh(log1p(2⁻⁸)), where t crosses the log1p kernel's 2⁻⁸ switch, and
+/// 32 doubles each side.
+static SEAM_KERNEL: [(u64, u64); 65] = [
+    (0x3F6F_F00F_F00F_EFF0, 0x3F6F_F00A_A2B1_0BA0),
+    (0x3F6F_F00F_F00F_EFF1, 0x3F6F_F00A_A2B1_0BA1),
+    (0x3F6F_F00F_F00F_EFF2, 0x3F6F_F00A_A2B1_0BA2),
+    (0x3F6F_F00F_F00F_EFF3, 0x3F6F_F00A_A2B1_0BA3),
+    (0x3F6F_F00F_F00F_EFF4, 0x3F6F_F00A_A2B1_0BA4),
+    (0x3F6F_F00F_F00F_EFF5, 0x3F6F_F00A_A2B1_0BA5),
+    (0x3F6F_F00F_F00F_EFF6, 0x3F6F_F00A_A2B1_0BA6),
+    (0x3F6F_F00F_F00F_EFF7, 0x3F6F_F00A_A2B1_0BA7),
+    (0x3F6F_F00F_F00F_EFF8, 0x3F6F_F00A_A2B1_0BA8),
+    (0x3F6F_F00F_F00F_EFF9, 0x3F6F_F00A_A2B1_0BA9),
+    (0x3F6F_F00F_F00F_EFFA, 0x3F6F_F00A_A2B1_0BAA),
+    (0x3F6F_F00F_F00F_EFFB, 0x3F6F_F00A_A2B1_0BAB),
+    (0x3F6F_F00F_F00F_EFFC, 0x3F6F_F00A_A2B1_0BAC),
+    (0x3F6F_F00F_F00F_EFFD, 0x3F6F_F00A_A2B1_0BAD),
+    (0x3F6F_F00F_F00F_EFFE, 0x3F6F_F00A_A2B1_0BAE),
+    (0x3F6F_F00F_F00F_EFFF, 0x3F6F_F00A_A2B1_0BAF),
+    (0x3F6F_F00F_F00F_F000, 0x3F6F_F00A_A2B1_0BB0),
+    (0x3F6F_F00F_F00F_F001, 0x3F6F_F00A_A2B1_0BB1),
+    (0x3F6F_F00F_F00F_F002, 0x3F6F_F00A_A2B1_0BB2),
+    (0x3F6F_F00F_F00F_F003, 0x3F6F_F00A_A2B1_0BB3),
+    (0x3F6F_F00F_F00F_F004, 0x3F6F_F00A_A2B1_0BB4),
+    (0x3F6F_F00F_F00F_F005, 0x3F6F_F00A_A2B1_0BB5),
+    (0x3F6F_F00F_F00F_F006, 0x3F6F_F00A_A2B1_0BB6),
+    (0x3F6F_F00F_F00F_F007, 0x3F6F_F00A_A2B1_0BB7),
+    (0x3F6F_F00F_F00F_F008, 0x3F6F_F00A_A2B1_0BB8),
+    (0x3F6F_F00F_F00F_F009, 0x3F6F_F00A_A2B1_0BB9),
+    (0x3F6F_F00F_F00F_F00A, 0x3F6F_F00A_A2B1_0BBA),
+    (0x3F6F_F00F_F00F_F00B, 0x3F6F_F00A_A2B1_0BBB),
+    (0x3F6F_F00F_F00F_F00C, 0x3F6F_F00A_A2B1_0BBC),
+    (0x3F6F_F00F_F00F_F00D, 0x3F6F_F00A_A2B1_0BBD),
+    (0x3F6F_F00F_F00F_F00E, 0x3F6F_F00A_A2B1_0BBE),
+    (0x3F6F_F00F_F00F_F00F, 0x3F6F_F00A_A2B1_0BBF),
+    (0x3F6F_F00F_F00F_F010, 0x3F6F_F00A_A2B1_0BC0),
+    (0x3F6F_F00F_F00F_F011, 0x3F6F_F00A_A2B1_0BC1),
+    (0x3F6F_F00F_F00F_F012, 0x3F6F_F00A_A2B1_0BC2),
+    (0x3F6F_F00F_F00F_F013, 0x3F6F_F00A_A2B1_0BC3),
+    (0x3F6F_F00F_F00F_F014, 0x3F6F_F00A_A2B1_0BC4),
+    (0x3F6F_F00F_F00F_F015, 0x3F6F_F00A_A2B1_0BC5),
+    (0x3F6F_F00F_F00F_F016, 0x3F6F_F00A_A2B1_0BC6),
+    (0x3F6F_F00F_F00F_F017, 0x3F6F_F00A_A2B1_0BC7),
+    (0x3F6F_F00F_F00F_F018, 0x3F6F_F00A_A2B1_0BC8),
+    (0x3F6F_F00F_F00F_F019, 0x3F6F_F00A_A2B1_0BC9),
+    (0x3F6F_F00F_F00F_F01A, 0x3F6F_F00A_A2B1_0BCA),
+    (0x3F6F_F00F_F00F_F01B, 0x3F6F_F00A_A2B1_0BCB),
+    (0x3F6F_F00F_F00F_F01C, 0x3F6F_F00A_A2B1_0BCC),
+    (0x3F6F_F00F_F00F_F01D, 0x3F6F_F00A_A2B1_0BCD),
+    (0x3F6F_F00F_F00F_F01E, 0x3F6F_F00A_A2B1_0BCE),
+    (0x3F6F_F00F_F00F_F01F, 0x3F6F_F00A_A2B1_0BCF),
+    (0x3F6F_F00F_F00F_F020, 0x3F6F_F00A_A2B1_0BD0),
+    (0x3F6F_F00F_F00F_F021, 0x3F6F_F00A_A2B1_0BD1),
+    (0x3F6F_F00F_F00F_F022, 0x3F6F_F00A_A2B1_0BD2),
+    (0x3F6F_F00F_F00F_F023, 0x3F6F_F00A_A2B1_0BD3),
+    (0x3F6F_F00F_F00F_F024, 0x3F6F_F00A_A2B1_0BD4),
+    (0x3F6F_F00F_F00F_F025, 0x3F6F_F00A_A2B1_0BD5),
+    (0x3F6F_F00F_F00F_F026, 0x3F6F_F00A_A2B1_0BD6),
+    (0x3F6F_F00F_F00F_F027, 0x3F6F_F00A_A2B1_0BD7),
+    (0x3F6F_F00F_F00F_F028, 0x3F6F_F00A_A2B1_0BD8),
+    (0x3F6F_F00F_F00F_F029, 0x3F6F_F00A_A2B1_0BD9),
+    (0x3F6F_F00F_F00F_F02A, 0x3F6F_F00A_A2B1_0BDA),
+    (0x3F6F_F00F_F00F_F02B, 0x3F6F_F00A_A2B1_0BDB),
+    (0x3F6F_F00F_F00F_F02C, 0x3F6F_F00A_A2B1_0BDC),
+    (0x3F6F_F00F_F00F_F02D, 0x3F6F_F00A_A2B1_0BDD),
+    (0x3F6F_F00F_F00F_F02E, 0x3F6F_F00A_A2B1_0BDE),
+    (0x3F6F_F00F_F00F_F02F, 0x3F6F_F00A_A2B1_0BDF),
+    (0x3F6F_F00F_F00F_F030, 0x3F6F_F00A_A2B1_0BE0),
+];
+
+#[test]
+fn asinh_kernel_switch_seam_doubles() {
+    for &(x, want) in &SEAM_KERNEL {
+        check_odd(x, want);
+    }
+}

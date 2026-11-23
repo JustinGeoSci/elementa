@@ -6,7 +6,7 @@
 //! Every function here is exact or (for `ldexp`/`scalbn` alone) correctly
 //! rounded, and every result is produced by bit manipulation and integer
 //! arithmetic, so the returned bits are a fixed function of the input bits
-//! on every target, toolchain and optimization level.
+//! on every target, toolchain, and optimization level.
 
 use crate::primitives::repr::{
     CANONICAL_NAN, EXP_MASK, FRAC_MASK, SIGN_MASK, biased_exp, is_nan, normalize, order_key,
@@ -28,9 +28,9 @@ use crate::primitives::repr::{
 /// no rounding is involved, and every possible output is by construction a
 /// valid binary64 bit pattern. The implementation is
 /// `(x_bits & !SIGN) | (y_bits & SIGN)`, built only from `to_bits`,
-/// `from_bits` and integer operations, which Rust guarantees preserve bits
+/// `from_bits`, and integer operations, which Rust guarantees preserve bits
 /// exactly. The output bits are therefore a fixed function of the input
-/// bits on every target, toolchain and optimization level.
+/// bits on every target, toolchain, and optimization level.
 ///
 /// # Special values
 ///
@@ -74,6 +74,7 @@ pub const fn copysign(x: f64, y: f64) -> f64 {
 ///   infinities and NaN, so the 0 is a project rule that C permits, fixed
 ///   so the result cannot vary.
 #[must_use]
+#[inline]
 pub const fn frexp(x: f64) -> (f64, i32) {
     let bits = x.to_bits();
     if is_nan(bits) {
@@ -118,7 +119,7 @@ pub const fn frexp(x: f64) -> (f64, i32) {
 ///   For k ≥ 54 even the round-up candidate is below half the smallest
 ///   subnormal (the remainder M < 2^53 is under half = 2^(k−1) ≥ 2^53), so
 ///   the result is ±0. For 1 ≤ k ≤ 53 the significand is shifted right by
-///   k with one integer round-to-nearest-even on the shifted-out bits —
+///   k with one integer round-to-nearest-even on the shifted-out bits,
 ///   which is exactly IEEE rounding of the exact value M·2^t, applied once.
 ///   k = 53 matters: M > 2^52 has remainder above half and rounds *up* to
 ///   the smallest subnormal, while M = 2^52 ties to even, giving 0.
@@ -207,6 +208,7 @@ pub const fn scalbn(x: f64, n: i32) -> f64 {
 /// `logb(±0) = −∞`, `logb(±∞) = +∞` (both per §5.3.3 and N3220 F.10.3.17);
 /// `logb(NaN)` is the canonical NaN.
 #[must_use]
+#[inline]
 pub const fn logb(x: f64) -> f64 {
     let bits = x.to_bits();
     if is_nan(bits) {
@@ -240,6 +242,7 @@ pub const fn logb(x: f64) -> f64 {
 /// `i32::MIN` is this crate's fixed choice. All three satisfy IEEE
 /// §5.3.3's rule that they lie outside ±2×(emax+p−1) = ±2150.
 #[must_use]
+#[inline]
 pub const fn ilogb(x: f64) -> i32 {
     let bits = x.to_bits();
     let magnitude = bits & !SIGN_MASK;
@@ -348,6 +351,7 @@ pub const fn next_down(x: f64) -> f64 {
 /// A NaN in either argument gives the canonical NaN. `nextafter(MAX, ∞)`
 /// is +∞ and `nextafter(∞, 0)` is `MAX`, from the stepping rules.
 #[must_use]
+#[inline]
 pub const fn nextafter(x: f64, y: f64) -> f64 {
     let xb = x.to_bits();
     let yb = y.to_bits();
@@ -374,7 +378,7 @@ pub const fn nextafter(x: f64, y: f64) -> f64 {
 /// The definition is Goldberg's, extended to reals (Muller et al.,
 /// *Handbook of Floating-Point Arithmetic*, 2010, §2.6.1, Definition 5,
 /// p. 33): for |x| ∈ [2^e, 2^(e+1)), ulp(x) = 2^(max(e, −1022) − 52). The
-/// results for ±0, ±∞, NaN and the always-positive rule for negative x are
+/// results for ±0, ±∞, NaN, and the always-positive rule for negative x are
 /// project rules beyond Definition 5, which covers positive finite x only.
 ///
 /// # Construction
@@ -394,6 +398,7 @@ pub const fn nextafter(x: f64, y: f64) -> f64 {
 ///
 /// `ulp(±0) = 2^−1074`; `ulp(±∞) = +∞`; `ulp(NaN)` is the canonical NaN.
 #[must_use]
+#[inline]
 pub const fn ulp(x: f64) -> f64 {
     let bits = x.to_bits();
     if is_nan(bits) {

@@ -6,50 +6,56 @@ same bits on every target.
 `elementa` is a pure-Rust library of floating-point functions on IEEE 754
 binary64 (`f64`) values: the exact operations IEEE 754 and C define for
 working with floating-point numbers (decomposition and scaling, neighbors and
-spacing, rounding to integer, remainders, minimum and maximum), and the
-elementary functions, each correctly rounded. The current release (0.1.1) provides 
-the exact primitives and the algebraic functions: roots, norms, a fused multiply-add 
-and an overflow-safe midpoint. It has no dependencies, needs no allocator, and builds 
-for `no_std` targets.
+spacing, rounding to integer, remainders, and minimum and maximum), and the
+elementary functions, each correctly rounded. The current release (0.1.2) provides 
+the exact primitives; the algebraic functions (roots, norms, a fused multiply-add, 
+and an overflow-safe midpoint); and the exponential, logarithmic, and hyperbolic
+functions. It has no dependencies, needs no allocator, and builds for
+`no_std` targets.
 
 Rust's standard library delegates these functions to the platform math
 library, so results differ by OS, by libm version, and sometimes by CPU. For
-anything whose outputs are compared or diffed across machines, that divergence 
+anything whose outputs are compared or diffed across machines, that divergence
 is a silent correctness failure. `elementa` exists to remove it.
- 
-`f32` support is planned for a future release, using `elementa::f32` with the
+
+`f32` support is planned for a future release, under `elementa::f32` with the
 same function names.
- 
+
 ## The guarantee
- 
-Every function returns the correctly rounded result, and therefore the same bits 
+
+Every function returns the correctly rounded result, and therefore the same bits
 on every supported target.
- 
-- **Determinism is structural.** The same input produces the same bits on every supported 
-target, with every toolchain and at every optimization level. This is structural, not tested 
-in: the crate computes only with operations IEEE 754 defines exactly, bit manipulation and 
+
+- **Determinism is structural.** The same input produces the same bits on every supported
+target, with every toolchain, and at every optimization level. This is structural, not tested
+in: the crate computes only with operations IEEE 754 defines exactly, bit manipulation, and
 integer arithmetic, and contains no target-conditional code.
-- **Correct rounding is proven.** Every function returns its exact result, or the exact result 
-rounded once to the nearest `f64` (ties to even), over its whole domain. Each function's 
-documentation carries the argument that proves it. Because a correctly rounded result is unique, 
+- **Correct rounding is proven.** Every function returns its exact result, or the exact result
+rounded once to the nearest `f64` (ties to even), over its whole domain. Each function's
+documentation carries the argument that proves it. Algebraic functions are decided by exact
+integer comparison; each transcendental function pairs a fast path carrying a rigorous error bound
+with a 192-bit accurate path, whose precision is proven sufficient by published worst-case data
+covering the whole domain. Because a correctly rounded result is unique,
 the bits a function returns never change from one release to the next.
-- **One canonical NaN,** with the bits `0x7FF8_0000_0000_0000`, whatever NaN came in. The two exceptions 
-are `copysign` and `fabs`, which follow IEEE 754 `copySign` and `abs` and preserve the payload: they do no 
+- **One canonical NaN,** with the bits `0x7FF8_0000_0000_0000`, whatever NaN came in. The two exceptions
+are `copysign` and `fabs`, which follow IEEE 754 `copySign` and `abs` and preserve the payload: they do no
 arithmetic, so their output bits are a fixed function of their input bits.
-- **Every function is total.** No input panics, and exceptional input yields a documented value. 
-[`SPECIAL_VALUES.md`](SPECIAL_VALUES.md) tabulates every function's result at zeros, subnormal 
-boundaries, infinities and NaN, and every row is enforced by a named test.
+- **Every function is total.** No input panics, and exceptional input yields a documented value.
+[`SPECIAL_VALUES.md`](SPECIAL_VALUES.md) tabulates every function's result at zeros, subnormal
+boundaries, infinities, and NaN, and every row is enforced by a named test.
 - **One rounding mode:** round to nearest with ties to even, and no IEEE exception flags are raised.
 
-32-bit x86 targets without SSE2 (x87 floating point, e.g. `i586`) are outside the guarantee, because 
+32-bit x86 targets without SSE2 (x87 floating point, e.g. `i586`) are outside the guarantee, because
 they can round twice through extended-precision registers.
 
 ## Functions
 
-All functions live under `elementa::f64` as free `const fn`s, under their C23 names, with `#[doc(alias)]` 
-entries for the IEEE 754 and Rust standard library names. "Exact" means the result is always representable, 
-so no rounding happens at all; "correctly rounded" means the exact result rounded once to the nearest `f64`, 
-ties to even, with the proof in the function's documentation.
+All functions live under `elementa::f64` as free `const fn`s, under their C23
+names where C defines them, with `#[doc(alias)]` entries for the IEEE 754 and
+Rust standard library names. "Exact" means the result is always representable,
+so no rounding happens at all; "correctly rounded" means the exact result
+rounded once to the nearest `f64`, ties to even, with the proof in the
+function's documentation.
 
 ### Primitives
 
@@ -96,18 +102,34 @@ ties to even, with the proof in the function's documentation.
 | `fma` | IEEE 754 `fusedMultiplyAdd` | Correctly rounded |
 | `midpoint` | Library definition: (x + y) / 2 without overflow | Correctly rounded |
 
-The norms are computed exactly before their single rounding, so `hypotn` never overflows or
- underflows on the way, and its result doesn't depend on the order of the slice.
+### Transcendental functions
 
-**`clamp` differs from `std`'s `f64::clamp`.** It never panics: where `std`'s panics 
-(an empty interval, or a NaN bound), `elementa`'s returns the canonical NaN. It orders 
-−0 below +0, as `fmin` and `fmax` do, so `clamp(-0.0, 0.0, 1.0)` is +0 rather than −0. 
-And a NaN `x` gives the canonical NaN rather than `x` itself.
+| Function | Defined by | Result |
+|---|---|---|
+| `exp` | IEEE 754 `exp` | Correctly rounded |
+| `expm1` | IEEE 754 `expm1` | Correctly rounded |
+| `log` | IEEE 754 `log` | Correctly rounded |
+| `log1p` | IEEE 754 `logp1` | Correctly rounded |
+| `sinh` | IEEE 754 `sinh` | Correctly rounded |
+| `cosh` | IEEE 754 `cosh` | Correctly rounded |
+| `tanh` | IEEE 754 `tanh` | Correctly rounded |
+| `asinh` | IEEE 754 `asinh` | Correctly rounded |
+| `atanh` | IEEE 754 `atanh` | Correctly rounded |
+
+The norms are computed exactly before their single rounding, so `hypotn` never
+overflows or underflows on the way, and its result doesn't depend on the order
+of the slice.
+
+**`clamp` differs from `std`'s `f64::clamp`.** It never panics: where `std`'s
+panics (an empty interval, or a NaN bound), `elementa`'s returns the canonical
+NaN. It orders −0 below +0, as `fmin` and `fmax` do, so `clamp(-0.0, 0.0, 1.0)`
+is +0 rather than −0. And a NaN `x` gives the canonical NaN rather than `x`
+itself.
 
 ## Examples
 
 ```rust
-use elementa::f64::{clamp, fmin, hypot, remquo, roundeven, sqrt};
+use elementa::f64::{clamp, exp, fmin, hypot, log, log1p, remquo, roundeven, sqrt};
 
 // Correctly rounded: the f64 nearest to the square root of 2.
 assert_eq!(sqrt(2.0), 1.4142135623730951);
@@ -136,6 +158,11 @@ assert_eq!(hypot(1e300, 1e300), 1.4142135623730952e300);
 // clamp never panics, and -0 orders below +0.
 assert!(clamp(0.5, 2.0, 1.0).is_nan());
 assert!(clamp(-0.0, 0.0, 1.0).is_sign_positive());
+
+// Exact special values, and full relative precision near zero.
+assert_eq!(exp(0.0), 1.0);
+assert_eq!(log(1.0), 0.0);
+assert_eq!(log1p(1e-20), 1e-20);
 ```
 
 ## Tested targets
@@ -152,7 +179,7 @@ Byte-identical output on the determinism suite across:
 | `thumbv7m-none-eabi` | Build only (`no_std` check); not executed |
 
 ## Design
- 
+
 - `#![no_std]`, with no allocator and no dependencies.
 - `#![forbid(unsafe_code)]`.
 - Minimum supported Rust version: 1.88, edition 2024.
@@ -162,11 +189,23 @@ Byte-identical output on the determinism suite across:
 API documentation is on [docs.rs](https://docs.rs/elementa). The special-value
 table is [`SPECIAL_VALUES.md`](SPECIAL_VALUES.md).
 
+## Acknowledgments
+
+The hard-to-round inputs, and the statements that those lists are complete,
+behind the correct-rounding proofs of `expm1`, `log1p`, `sinh`, `cosh`,
+`tanh`, `asinh`, and `atanh`, and of `exp` for subnormal results, come from
+the worst-case data files of the CORE-MATH project
+(<https://gitlab.inria.fr/core-math/core-math>, commit `fd1314b1`), released
+under the MIT license. A selection of those inputs ships here as named test
+cases. Only the data files were used.
+
 ## References
 
 - *IEEE Standard for Floating-Point Arithmetic.* IEEE Std 754-2019, 22 July 2019. doi:10.1109/IEEESTD.2019.8766229.
 - ISO/IEC JTC1/SC22/WG14. *N3220: Working draft of ISO/IEC 9899:2024, Programming languages — C.* 2024. Annex F, IEC 60559 floating-point arithmetic.
-- J.-M. Muller, N. Brisebarre, F. de Dinechin, C.-P. Jeannerod, V. Lefèvre, G. Melquiond, N. Revol, D. Stehlé, S. Torres. *Handbook of Floating-Point Arithmetic.* Birkhäuser, 2010. doi:10.1007/978-0-8176-4705-6.
+- J.-M. Muller, N. Brisebarre, F. de Dinechin, C.-P. Jeannerod, V. Lefèvre, G. Melquiond, N. Revol, D. Stehlé, and S. Torres. *Handbook of Floating-Point Arithmetic.* Birkhäuser, 2010. doi:10.1007/978-0-8176-4705-6. The error-free transformations and double-double operations.
+- V. Lefèvre and J.-M. Muller. *Worst Cases for Correct Rounding of the Elementary Functions in Double Precision.* Report, August 14, 2003. The worst-case properties behind `exp` and `log`.
+- S. Boldo and G. Melquiond. "Emulation of FMA and Correctly Rounded Sums: Proved Algorithms Using Rounding to Odd." *IEEE Transactions on Computers* 57(4), April 2008, pp. 462–471. doi:10.1109/TC.2007.70819. Algorithm 1 and Theorem 4, behind `fma`.
 
 ## License
 

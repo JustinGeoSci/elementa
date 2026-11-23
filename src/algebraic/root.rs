@@ -8,7 +8,7 @@
 //! The accumulator holds V = S·2^-2148 with S a nonnegative integer, so
 //! √V = √S · 2^-1074. The extraction brings S to a 128-bit window W whose
 //! top bit sits at position 110 or 111, by shifting an **even** number of
-//! bits 2j — multiplying or dividing by 4^j, which moves the square root
+//! bits 2j. That multiplies or divides by 4^j, which moves the square root
 //! by exactly 2^j:
 //!
 //! - **Left shift (S small):** W = S·4^j, exact, nothing shifted out.
@@ -25,7 +25,7 @@
 //! If W − q² ≠ 0, W is not a perfect square. If the shifted-out bits were
 //! nonzero, S/4^j = W + δ with 0 < δ < 1, and W ≤ S/4^j < W + 1 ≤ (q+1)²
 //! puts the root strictly between integers. If both are zero, S = q²·4^j
-//! exactly. So exact ties — results exactly halfway between doubles — are
+//! exactly. So exact ties (results exactly halfway between doubles) are
 //! decided exactly, and `round_parts` performs the one rounding, at
 //! exponent ±j − 1074 for the unit of q.
 
