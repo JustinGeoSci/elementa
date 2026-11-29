@@ -47,7 +47,7 @@
 //! overflow threshold. The result is unique, so both paths return
 //! identical bits wherever both apply.
 
-use crate::algebraic::eft::{two_product, two_sum};
+use crate::arith::eft::{two_product, two_sum};
 use crate::primitives::exact::{Exact, round_pack};
 use crate::primitives::repr::{CANONICAL_NAN, EXP_MASK, FRAC_MASK, SIGN_MASK, is_nan};
 

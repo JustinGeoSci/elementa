@@ -21,18 +21,18 @@ pub use crate::primitives::fdim::fdim;
 pub use crate::primitives::minmax::{clamp, fmax, fmaximum, fmin, fminimum};
 pub use crate::primitives::rem::{fmod, rem_euclid, remainder, remquo};
 pub use crate::primitives::round::{ceil, floor, round, roundeven, trunc};
-pub use crate::transcendental::asinh::asinh;
-pub use crate::transcendental::atan::atan;
-pub use crate::transcendental::atanh::atanh;
-pub use crate::transcendental::cosh::cosh;
-pub use crate::transcendental::exp::exp;
-pub use crate::transcendental::expm1::expm1;
-pub use crate::transcendental::log::log;
-pub use crate::transcendental::log1p::log1p;
-pub use crate::transcendental::sincos::{cos, sin, sincos};
-pub use crate::transcendental::sinh::sinh;
-pub use crate::transcendental::tan::tan;
-pub use crate::transcendental::tanh::tanh;
+pub use crate::transcendental::circular::atan::atan;
+pub use crate::transcendental::circular::sincos::{cos, sin, sincos};
+pub use crate::transcendental::circular::tan::tan;
+pub use crate::transcendental::exponential::exp::exp;
+pub use crate::transcendental::exponential::expm1::expm1;
+pub use crate::transcendental::hyperbolic::asinh::asinh;
+pub use crate::transcendental::hyperbolic::atanh::atanh;
+pub use crate::transcendental::hyperbolic::cosh::cosh;
+pub use crate::transcendental::hyperbolic::sinh::sinh;
+pub use crate::transcendental::hyperbolic::tanh::tanh;
+pub use crate::transcendental::logarithmic::log::log;
+pub use crate::transcendental::logarithmic::log1p::log1p;
 
 /// Elementary functions without a proof of correct rounding over the whole
 /// domain.
@@ -46,5 +46,5 @@ pub use crate::transcendental::tanh::tanh;
 /// its name here becomes a deprecated alias until the next breaking
 /// release.
 pub mod empirical {
-    pub use crate::transcendental::atan2::atan2;
+    pub use crate::transcendental::circular::atan2::atan2;
 }

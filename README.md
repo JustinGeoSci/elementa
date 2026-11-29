@@ -7,7 +7,7 @@ same bits on every target.
 binary64 (`f64`) values: the exact operations IEEE 754 and C define for
 working with floating-point numbers (decomposition and scaling, neighbors and
 spacing, rounding to integer, remainders, and minimum and maximum), and the
-elementary functions, each correctly rounded. The current release (0.1.3)
+elementary functions, each correctly rounded. The current release (0.1.4)
 provides the exact primitives; the algebraic functions (roots, norms, a fused
 multiply-add, and an overflow-safe midpoint); the exponential, logarithmic,
 and hyperbolic functions; and the sine, cosine, tangent, and arctangent. It
@@ -67,29 +67,51 @@ function's documentation.
 
 ### Primitives
 
+#### Sign and exponent
+
 | Function | Defined by | Result |
 |---|---|---|
+| `copysign` | IEEE 754 `copySign` | Exact |
+| `fabs` | IEEE 754 `abs` | Exact |
+| `signum` | Library definition | Exact |
 | `frexp` | C23 | Exact |
 | `ldexp` | IEEE 754 `scaleB` | Exact; rounded once when the result is subnormal |
 | `scalbn` | IEEE 754 `scaleB` | Exact; rounded once when the result is subnormal |
 | `logb` | IEEE 754 `logB` | Exact |
 | `ilogb` | IEEE 754 `logB` | Exact |
+
+#### Neighbors and ulp
+
+| Function | Defined by | Result |
+|---|---|---|
 | `next_up` | IEEE 754 `nextUp` | Exact |
 | `next_down` | IEEE 754 `nextDown` | Exact |
 | `nextafter` | C23 | Exact |
 | `ulp` | Library definition | Exact |
-| `copysign` | IEEE 754 `copySign` | Exact |
-| `fabs` | IEEE 754 `abs` | Exact |
-| `signum` | Library definition | Exact |
+
+#### Rounding to integer
+
+| Function | Defined by | Result |
+|---|---|---|
 | `floor` | IEEE 754 `roundToIntegralTowardNegative` | Exact |
 | `ceil` | IEEE 754 `roundToIntegralTowardPositive` | Exact |
 | `trunc` | IEEE 754 `roundToIntegralTowardZero` | Exact |
 | `round` | IEEE 754 `roundToIntegralTiesToAway` | Exact |
 | `roundeven` | IEEE 754 `roundToIntegralTiesToEven` | Exact |
+
+#### Remainders
+
+| Function | Defined by | Result |
+|---|---|---|
 | `fmod` | C23 | Exact |
 | `remainder` | IEEE 754 `remainder` | Exact |
 | `remquo` | C23 | Exact |
 | `rem_euclid` | Library definition | Correctly rounded |
+
+#### Min, max, and difference
+
+| Function | Defined by | Result |
+|---|---|---|
 | `fmin` | IEEE 754 `minimumNumber` | Exact |
 | `fmax` | IEEE 754 `maximumNumber` | Exact |
 | `fminimum` | IEEE 754 `minimum` | Exact |
@@ -97,52 +119,81 @@ function's documentation.
 | `clamp` | Library definition | Exact |
 | `fdim` | C23 | Correctly rounded |
 
+**`clamp` differs from `std`'s `f64::clamp`.** It never panics: where `std`'s
+panics (an empty interval, or a NaN bound), `elementa`'s returns the canonical
+NaN. It orders −0 below +0, as `fmin` and `fmax` do, so `clamp(-0.0, 0.0, 1.0)`
+is +0 rather than −0. And a NaN `x` gives the canonical NaN rather than `x`
+itself.
+
 ### Algebraic functions
+
+#### Roots
 
 | Function | Defined by | Result |
 |---|---|---|
 | `sqrt` | IEEE 754 `squareRoot` | Correctly rounded |
 | `rsqrt` | IEEE 754 `rSqrt` | Correctly rounded |
 | `cbrt` | C23 | Correctly rounded |
+
+#### Norms
+
+| Function | Defined by | Result |
+|---|---|---|
 | `hypot` | IEEE 754 `hypot` | Correctly rounded |
 | `hypot3` | Library definition | Correctly rounded |
 | `hypotn` | Library definition: the Euclidean norm of a slice | Correctly rounded |
+
+The norms are computed exactly before their single rounding, so `hypotn` never
+overflows or underflows on the way, and its result doesn't depend on the order
+of the slice.
+
+#### Fused and exact arithmetic
+
+| Function | Defined by | Result |
+|---|---|---|
 | `fma` | IEEE 754 `fusedMultiplyAdd` | Correctly rounded |
 | `midpoint` | Library definition: (x + y) / 2 without overflow | Correctly rounded |
 
 ### Transcendental functions
- 
+
+#### Exponential
+
 | Function | Defined by | Result |
 |---|---|---|
 | `exp` | IEEE 754 `exp` | Correctly rounded |
 | `expm1` | IEEE 754 `expm1` | Correctly rounded |
+
+#### Logarithmic
+
+| Function | Defined by | Result |
+|---|---|---|
 | `log` | IEEE 754 `log` | Correctly rounded |
 | `log1p` | IEEE 754 `logp1` | Correctly rounded |
-| `sinh` | IEEE 754 `sinh` | Correctly rounded |
-| `cosh` | IEEE 754 `cosh` | Correctly rounded |
-| `tanh` | IEEE 754 `tanh` | Correctly rounded |
-| `asinh` | IEEE 754 `asinh` | Correctly rounded |
-| `atanh` | IEEE 754 `atanh` | Correctly rounded |
+
+#### Circular
+
+| Function | Defined by | Result |
+|---|---|---|
 | `sin` | IEEE 754 `sin` | Correctly rounded |
 | `cos` | IEEE 754 `cos` | Correctly rounded |
 | `sincos` | Library definition: `(sin(x), cos(x))` from one reduction | Correctly rounded, each component |
 | `tan` | IEEE 754 `tan` | Correctly rounded |
 | `atan` | IEEE 754 `atan` | Correctly rounded |
 | `empirical::atan2` | IEEE 754 `atan2` | Correctly rounded on every known hard case ** |
- 
+
 The circular functions (`sin` through `atan2`) measure angles in radians,
 and `sin`, `cos`, and `tan` are correctly rounded over the whole `f64`
 range, however large the argument.
- 
-The norms are computed exactly before their single rounding, so `hypotn` never
-overflows or underflows on the way, and its result doesn't depend on the order
-of the slice.
 
-**`clamp` differs from `std`'s `f64::clamp`.** It never panics: where `std`'s
-panics (an empty interval, or a NaN bound), `elementa`'s returns the canonical
-NaN. It orders −0 below +0, as `fmin` and `fmax` do, so `clamp(-0.0, 0.0, 1.0)`
-is +0 rather than −0. And a NaN `x` gives the canonical NaN rather than `x`
-itself.
+#### Hyperbolic
+
+| Function | Defined by | Result |
+|---|---|---|
+| `sinh` | IEEE 754 `sinh` | Correctly rounded |
+| `cosh` | IEEE 754 `cosh` | Correctly rounded |
+| `tanh` | IEEE 754 `tanh` | Correctly rounded |
+| `asinh` | IEEE 754 `asinh` | Correctly rounded |
+| `atanh` | IEEE 754 `atanh` | Correctly rounded |
 
 ## Examples
 

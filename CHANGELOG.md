@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4] - 2026-11-29
+
+### Changed
+
+- Internal reorganization: the transcendental functions' source files are grouped into four families (exponential, logarithmic, circular, and hyperbolic), to keep the crate organized as functions are added. No public function, signature, or returned bit changes.
+- The README's function tables are grouped by family as well.
+
 ## [0.1.3] - 2026-11-28
 
 ### Added
@@ -87,6 +94,7 @@ Functions: `frexp`, `ldexp`, `scalbn`, `logb`, `ilogb`, `next_up`,
 `round`, `roundeven`, `fmod`, `remainder`, `remquo`, `fmin`, `fmax`,
 `fminimum`, `fmaximum`, `sqrt`.
 
+[0.1.4]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.4
 [0.1.3]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.3
 [0.1.2]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.2
 [0.1.1]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.1

@@ -13,7 +13,7 @@ use super::hypot::{
     EARLY_GAP, FAST_MIN_BITS, RSQRT_STEPS, Step, U, add_term, hypot, hypot_engine,
     hypot_fast_counted, pow2,
 };
-use crate::algebraic::eft::{two_product, two_sum};
+use crate::arith::eft::{two_product, two_sum};
 use crate::primitives::exact::Exact;
 use crate::primitives::repr::{CANONICAL_NAN, EXP_MASK, FRAC_MASK, SIGN_MASK};
 
@@ -427,7 +427,7 @@ mod tests {
     use super::super::hypot::{EARLY_GAP, FAST_MIN_BITS, U, pow2};
     use super::{STEPS3, Squares3, TIE_MIN, exact_sign3, hypot3_fast_counted, hypot3_slow};
     use super::{estimate3, hypot3, hypotn, residual3, sign_of_sum3};
-    use crate::algebraic::eft::{two_product, two_sum};
+    use crate::arith::eft::{two_product, two_sum};
     use crate::primitives::repr::{EXP_MASK, FRAC_MASK};
 
     /// A fixed `SplitMix64` stream.

@@ -48,8 +48,8 @@
 //! rounded result is unique, both routes return identical bits wherever
 //! both apply, and `hypot` agrees bit for bit with `hypotn(&[x, y])`.
 
-use crate::algebraic::eft::{two_product, two_sum};
 use crate::algebraic::root::sqrt_of_acc;
+use crate::arith::eft::{two_product, two_sum};
 use crate::primitives::exact::Exact;
 use crate::primitives::repr::{CANONICAL_NAN, EXP_MASK, FRAC_MASK, SIGN_MASK, is_nan};
 

@@ -66,5 +66,6 @@
 pub mod f64;
 
 mod algebraic;
+mod arith;
 mod primitives;
 mod transcendental;
