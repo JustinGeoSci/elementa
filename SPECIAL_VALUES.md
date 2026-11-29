@@ -13,6 +13,8 @@ The rules every row follows:
   follow IEEE 754 `copySign` and `abs` and preserve the payload.
 - No IEEE exception flags are raised.
 - One rounding mode: round to nearest, ties to even.
+- The `empirical::atan2` rows are IEEE 754-2019's case table for `atan2`
+  (§9.2.1), with which C23 (N3220 F.10.1.4) agrees row for row.
 
 ## `copysign`
 
@@ -753,3 +755,162 @@ The rules every row follows:
 | 9007199254740991 × 2^-53 | 2633898417819761 × 2^-47 | `0x4032b708872320e2` | Correctly rounded value, checked against a high-precision reference |
 | -9007199254740991 × 2^-53 | -2633898417819761 × 2^-47 | `0xc032b708872320e2` | Correctly rounded value, checked against a high-precision reference |
 | 2^-1 | 4947709893870347 × 2^-53 | `0x3fe193ea7aad030b` | Correctly rounded value, checked against a high-precision reference |
+
+## `sin`
+
+| Input x | Result | Result bits | Source |
+|---|---|---|---|
+| NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +0 | +0 | `0x0000000000000000` | N3220 F.10.1.6, p. 525 |
+| -0 | -0 | `0x8000000000000000` | N3220 F.10.1.6, p. 525 |
+| +∞ | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| -∞ | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 2^-1074 | 2^-1074 | `0x0000000000000001` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| -2^-1074 | -2^-1074 | `0x8000000000000001` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 3247657313705851 × 2^-77 | 3247657313705851 × 2^-77 | `0x3e57137449123ef6` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 6495314627411703 × 2^-78 | 3247657313705851 × 2^-77 | `0x3e57137449123ef6` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| -6495314627411703 × 2^-78 | -3247657313705851 × 2^-77 | `0xbe57137449123ef6` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 884279719003555 × 2^-49 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 884279719003555 × 2^-48 | 4967757600021511 × 2^-105 | `0x3ca1a62633145c07` | Correctly rounded value, checked against a high-precision reference |
+| 9007199254740991 × 2^971 | 5720744381337239 × 2^-60 | `0x3f7452fc98b34e97` | Correctly rounded value, checked against a high-precision reference |
+
+## `cos`
+
+| Input x | Result | Result bits | Source |
+|---|---|---|---|
+| NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +0 | 1 | `0x3ff0000000000000` | N3220 F.10.1.5, p. 525 |
+| -0 | 1 | `0x3ff0000000000000` | N3220 F.10.1.5, p. 525 |
+| +∞ | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| -∞ | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 2^-1074 | 1 | `0x3ff0000000000000` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 1592262918131443 × 2^-77 | 1 | `0x3ff0000000000000` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 6369051672525773 × 2^-79 | 9007199254740991 × 2^-53 | `0x3fefffffffffffff` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| -6369051672525773 × 2^-79 | 9007199254740991 × 2^-53 | `0x3fefffffffffffff` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 884279719003555 × 2^-49 | 4967757600021511 × 2^-106 | `0x3c91a62633145c07` | Correctly rounded value, checked against a high-precision reference |
+| 884279719003555 × 2^-48 | -1 | `0xbff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 9007199254740991 × 2^971 | -9007088370953077 × 2^-53 | `0xbfefffe62ecfab75` | Correctly rounded value, checked against a high-precision reference |
+
+## `sincos`
+
+| Input x | Result | Result bits | Source |
+|---|---|---|---|
+| NaN (canonical) | [NaN (canonical), NaN (canonical)] | `[0x7ff8000000000000, 0x7ff8000000000000]` | Library definition (see the function's documentation) |
+| NaN | [NaN (canonical), NaN (canonical)] | `[0x7ff8000000000000, 0x7ff8000000000000]` | Library definition (see the function's documentation) |
+| NaN | [NaN (canonical), NaN (canonical)] | `[0x7ff8000000000000, 0x7ff8000000000000]` | Library definition (see the function's documentation) |
+| NaN | [NaN (canonical), NaN (canonical)] | `[0x7ff8000000000000, 0x7ff8000000000000]` | Library definition (see the function's documentation) |
+| +0 | [+0, 1] | `[0x0000000000000000, 0x3ff0000000000000]` | Library definition (see the function's documentation) |
+| -0 | [-0, 1] | `[0x8000000000000000, 0x3ff0000000000000]` | Library definition (see the function's documentation) |
+| +∞ | [NaN (canonical), NaN (canonical)] | `[0x7ff8000000000000, 0x7ff8000000000000]` | Library definition (see the function's documentation) |
+| -∞ | [NaN (canonical), NaN (canonical)] | `[0x7ff8000000000000, 0x7ff8000000000000]` | Library definition (see the function's documentation) |
+| 2^-1074 | [2^-1074, 1] | `[0x0000000000000001, 0x3ff0000000000000]` | Library definition (see the function's documentation) |
+| 6369051672525773 × 2^-79 | [6369051672525773 × 2^-79, 9007199254740991 × 2^-53] | `[0x3e46a09e667f3bcd, 0x3fefffffffffffff]` | Library definition (see the function's documentation) |
+| 6495314627411703 × 2^-78 | [3247657313705851 × 2^-77, 4503599627370495 × 2^-52] | `[0x3e57137449123ef6, 0x3feffffffffffffe]` | Library definition (see the function's documentation) |
+| 884279719003555 × 2^-49 | [1, 4967757600021511 × 2^-106] | `[0x3ff0000000000000, 0x3c91a62633145c07]` | Library definition (see the function's documentation) |
+| 9007199254740991 × 2^971 | [5720744381337239 × 2^-60, -9007088370953077 × 2^-53] | `[0x3f7452fc98b34e97, 0xbfefffe62ecfab75]` | Library definition (see the function's documentation) |
+
+## `tan`
+
+| Input x | Result | Result bits | Source |
+|---|---|---|---|
+| NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +0 | +0 | `0x0000000000000000` | N3220 F.10.1.7, p. 525 |
+| -0 | -0 | `0x8000000000000000` | N3220 F.10.1.7, p. 525 |
+| +∞ | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| -∞ | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 2^-1074 | 2^-1074 | `0x0000000000000001` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| -2^-1074 | -2^-1074 | `0x8000000000000001` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 4091791812383039 × 2^-78 | 4091791812383039 × 2^-78 | `0x3e4d12ed0af1a27e` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 8183583624766079 × 2^-79 | 63934247068485 × 2^-72 | `0x3e4d12ed0af1a280` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| -8183583624766079 × 2^-79 | -63934247068485 × 2^-72 | `0xbe4d12ed0af1a280` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 884279719003555 × 2^-50 | 9007199254740991 × 2^-53 | `0x3fefffffffffffff` | Correctly rounded value, checked against a high-precision reference |
+| 884279719003555 × 2^-49 | 16331239353195370 | `0x434d02967c31cdb5` | Correctly rounded value, checked against a high-precision reference |
+| 884279719003555 × 2^-48 | -4967757600021511 × 2^-105 | `0xbca1a62633145c07` | Correctly rounded value, checked against a high-precision reference |
+| 1 | 3506970424209875 × 2^-51 | `0x3ff8eb245cbee3a6` | Correctly rounded value, checked against a high-precision reference |
+| 9007199254740991 × 2^971 | -1430203701962017 × 2^-58 | `0xbf74530cfe729484` | Correctly rounded value, checked against a high-precision reference |
+| -9007199254740991 × 2^971 | 1430203701962017 × 2^-58 | `0x3f74530cfe729484` | Correctly rounded value, checked against a high-precision reference |
+
+## `atan`
+
+| Input x | Result | Result bits | Source |
+|---|---|---|---|
+| NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +0 | +0 | `0x0000000000000000` | N3220 F.10.1.3, p. 524 |
+| -0 | -0 | `0x8000000000000000` | N3220 F.10.1.3, p. 524 |
+| +∞ | 884279719003555 × 2^-49 | `0x3ff921fb54442d18` | N3220 F.10.1.3, p. 524 |
+| -∞ | -884279719003555 × 2^-49 | `0xbff921fb54442d18` | N3220 F.10.1.3, p. 524 |
+| 2^-1074 | 2^-1074 | `0x0000000000000001` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| -2^-1074 | -2^-1074 | `0x8000000000000001` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 8183583624766079 × 2^-79 | 8183583624766079 × 2^-79 | `0x3e4d12ed0af1a27f` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 63934247068485 × 2^-72 | 8183583624766079 × 2^-79 | `0x3e4d12ed0af1a27f` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| -63934247068485 × 2^-72 | -8183583624766079 × 2^-79 | `0xbe4d12ed0af1a27f` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 1 | 884279719003555 × 2^-50 | `0x3fe921fb54442d18` | Correctly rounded value, checked against a high-precision reference |
+| -1 | -884279719003555 × 2^-50 | `0xbfe921fb54442d18` | Correctly rounded value, checked against a high-precision reference |
+| 2536144836019041.5 | 3537118876014219 × 2^-51 | `0x3ff921fb54442d16` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 2536144836019042 | 7074237752028439 × 2^-52 | `0x3ff921fb54442d17` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 5805358775541310 | 7074237752028439 × 2^-52 | `0x3ff921fb54442d17` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 5805358775541311 | 884279719003555 × 2^-49 | `0x3ff921fb54442d18` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 9007199254740991 × 2^971 | 884279719003555 × 2^-49 | `0x3ff921fb54442d18` | Correctly rounded value, checked against a high-precision reference |
+| -9007199254740991 × 2^971 | -884279719003555 × 2^-49 | `0xbff921fb54442d18` | Correctly rounded value, checked against a high-precision reference |
+
+## `empirical::atan2`
+
+| Input y | Input x | Result | Result bits | Source |
+|---|---|---|---|---|
+| NaN (canonical) | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | +∞ | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +0 | -0 | 884279719003555 × 2^-48 | `0x400921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| -0 | -0 | -884279719003555 × 2^-48 | `0xc00921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| +0 | +0 | +0 | `0x0000000000000000` | IEEE 754-2019 §9.2.1, p. 61 |
+| -0 | +0 | -0 | `0x8000000000000000` | IEEE 754-2019 §9.2.1, p. 61 |
+| +0 | -1 | 884279719003555 × 2^-48 | `0x400921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| -0 | -1 | -884279719003555 × 2^-48 | `0xc00921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| +0 | 1 | +0 | `0x0000000000000000` | IEEE 754-2019 §9.2.1, p. 61 |
+| -0 | 1 | -0 | `0x8000000000000000` | IEEE 754-2019 §9.2.1, p. 61 |
+| -1 | +0 | -884279719003555 × 2^-49 | `0xbff921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| -1 | -0 | -884279719003555 × 2^-49 | `0xbff921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| 1 | +0 | 884279719003555 × 2^-49 | `0x3ff921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| 1 | -0 | 884279719003555 × 2^-49 | `0x3ff921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| 2^-1074 | +0 | 884279719003555 × 2^-49 | `0x3ff921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| 1 | -∞ | 884279719003555 × 2^-48 | `0x400921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| -1 | -∞ | -884279719003555 × 2^-48 | `0xc00921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| 1 | +∞ | +0 | `0x0000000000000000` | IEEE 754-2019 §9.2.1, p. 61 |
+| -1 | +∞ | -0 | `0x8000000000000000` | IEEE 754-2019 §9.2.1, p. 61 |
+| 2^-1074 | +∞ | +0 | `0x0000000000000000` | IEEE 754-2019 §9.2.1, p. 61 |
+| 9007199254740991 × 2^971 | -∞ | 884279719003555 × 2^-48 | `0x400921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| +∞ | 1 | 884279719003555 × 2^-49 | `0x3ff921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| -∞ | 1 | -884279719003555 × 2^-49 | `0xbff921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| +∞ | -1 | 884279719003555 × 2^-49 | `0x3ff921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| -∞ | -1 | -884279719003555 × 2^-49 | `0xbff921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| +∞ | +0 | 884279719003555 × 2^-49 | `0x3ff921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| +∞ | +∞ | 884279719003555 × 2^-50 | `0x3fe921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| -∞ | +∞ | -884279719003555 × 2^-50 | `0xbfe921fb54442d18` | IEEE 754-2019 §9.2.1, p. 61 |
+| +∞ | -∞ | 2652839157010665 × 2^-50 | `0x4002d97c7f3321d2` | IEEE 754-2019 §9.2.1, p. 61 |
+| -∞ | -∞ | -2652839157010665 × 2^-50 | `0xc002d97c7f3321d2` | IEEE 754-2019 §9.2.1, p. 61 |
+| 1 | 1 | 884279719003555 × 2^-50 | `0x3fe921fb54442d18` | Correctly rounded value, checked against a high-precision reference |
+| -1 | 1 | -884279719003555 × 2^-50 | `0xbfe921fb54442d18` | Correctly rounded value, checked against a high-precision reference |
+| 1 | -1 | 2652839157010665 × 2^-50 | `0x4002d97c7f3321d2` | Correctly rounded value, checked against a high-precision reference |
+| -1 | -1 | -2652839157010665 × 2^-50 | `0xc002d97c7f3321d2` | Correctly rounded value, checked against a high-precision reference |
+| 9007199254740991 × 2^971 | 2^-1074 | 884279719003555 × 2^-49 | `0x3ff921fb54442d18` | Correctly rounded value, checked against a high-precision reference; the exponent-difference regimes in the function's documentation |
+| 9007199254740991 × 2^971 | -2^-1074 | 884279719003555 × 2^-49 | `0x3ff921fb54442d18` | Correctly rounded value, checked against a high-precision reference; the exponent-difference regimes in the function's documentation |
+| 2^-1074 | 9007199254740991 × 2^971 | +0 | `0x0000000000000000` | Correctly rounded value, checked against a high-precision reference; the tiny-ratio rule in the function's documentation |
+| 2^-1074 | -9007199254740991 × 2^971 | 884279719003555 × 2^-48 | `0x400921fb54442d18` | Correctly rounded value, checked against a high-precision reference; the exponent-difference regimes in the function's documentation |
+| -2^-1074 | 9007199254740991 × 2^971 | -0 | `0x8000000000000000` | Correctly rounded value, checked against a high-precision reference; the tiny-ratio rule in the function's documentation |

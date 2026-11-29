@@ -202,47 +202,48 @@ impl Dd {
         Self::from_pair(q1, q2)
     }
 
-    /// The square root of a positive double-double: the correctly rounded
-    /// root of the head, then one correction from the exact remainder. As
-    /// for [`Dd::div`], the algorithm is the classical one (a rounded head
-    /// root, an exact remainder v − s₀², a Newton correction) and its bound
-    /// is derived here in full rather than cited.
+    /// The square root of a positive double-double: a multiply-only head
+    /// ([`sqrt_head`]), then one correction from the exact remainder. As
+    /// for [`Dd::div`], the algorithm is the classical one (an approximate
+    /// head root, an exact remainder v − s₀², a Newton correction) and its
+    /// bound is derived here in full rather than cited.
     ///
     /// **Precondition, proven at each call site:** self is normalized and
-    /// positive, and `self.hi`, its root, and every intermediate stay normal,
-    /// far from overflow and underflow. `asinh`, the first caller, takes the
-    /// root of v = 1 + a² with a < 2²⁸, so v is in [1, 2⁵⁶] and every
-    /// quantity sits between 2⁻¹⁰⁶ (the remainder terms) and 2⁵⁷.
+    /// positive, and `self.hi` is in [1, 2⁵⁷] ([`sqrt_head`]'s range), so
+    /// its root and every intermediate stay normal, far from overflow and
+    /// underflow. `asinh`, the first caller, takes the root of v = 1 + a²
+    /// with a < 2²⁸, so v is in [1, 2⁵⁶] and every quantity sits between
+    /// 2⁻¹⁰⁶ (the remainder terms) and 2⁵⁷.
     ///
-    /// **Bound:** the relative error is at most 8u², under the precondition.
+    /// **Bound:** the relative error is at most 64u², under the
+    /// precondition.
     ///
-    /// Write v = self, u = 2⁻⁵³. The root `s0` = fl(√vₕ) is correctly rounded
-    /// (the crate's own `sqrt`), so s₀ = √vₕ·(1 + γ) with |γ| ≤ u. Step by
-    /// step:
+    /// Write v = self, u = 2⁻⁵³. The head `s0` = [`sqrt_head`]`(vₕ)` is
+    /// s₀ = √vₕ·(1 + γ) with |γ| ≤ 6u. Step by step:
     /// - `two_product` is exact: p + e = s₀², |e| ≤ u·|p|.
-    /// - `vₕ − p` is exact by Sterbenz's lemma: s₀² = vₕ·(1 + γ)² puts p within
-    ///   (2u + u²)·(1 + u)·vₕ of vₕ, so vₕ/2 ≤ p ≤ 2vₕ.
-    /// - `t2` = fl(t1 − e): t1 − e = vₕ − s₀² exactly, at most (2u + u²)·vₕ,
-    ///   so the rounding is at most u·(2u + u²)·vₕ < 2.01u²·vₕ.
-    /// - `r` = fl(t2 + vₗ): |t2| ≤ 2.01u·vₕ and |vₗ| ≤ u·vₕ, so the rounding
-    ///   is at most 3.01u²·vₕ.
+    /// - `vₕ − p` is exact by Sterbenz's lemma: s₀² = vₕ·(1 + γ)² puts p
+    ///   within (12u + 37u²)·vₕ of vₕ, so vₕ/2 ≤ p ≤ 2vₕ.
+    /// - `t2` = fl(t1 − e): t1 − e = vₕ − s₀² exactly, at most 12.1u·vₕ,
+    ///   so the rounding is at most 12.1u²·vₕ.
+    /// - `r` = fl(t2 + vₗ): |t2| ≤ 12.2u·vₕ and |vₗ| ≤ u·vₕ, so the
+    ///   rounding is at most 13.2u²·vₕ.
     ///
-    /// So r = R + η with R = v − s₀² exactly, |R| ≤ 3.01u·vₕ and
-    /// |η| ≤ 5.02u²·vₕ. `s1` = fl(r/(2s₀)) = (R + η)·(1 + δ)/(2s₀), |δ| ≤ u
-    /// (2s₀ is exact). With x = R/s₀² (|x| ≤ 3.01u·(1 + 2.1u)), √v =
+    /// So r = R + η with R = v − s₀² exactly, |R| ≤ 13.1u·vₕ and
+    /// |η| ≤ 25.3u²·vₕ. `s1` = fl(r/(2s₀)) = (R + η)·(1 + δ)/(2s₀), |δ| ≤ u
+    /// (2s₀ is exact). With x = R/s₀² (|x| ≤ 13.1u·(1 + 13u)), √v =
     /// s₀·√(1 + x) = s₀ + R/(2s₀) − s₀·x²/8 + ρ, |ρ| ≤ s₀·|x|³/16, so
     ///
     /// ```text
     /// s₀ + s₁ − √v = s₀·x²/8 − ρ + R·δ/(2s₀) + η·(1 + δ)/(2s₀)
     /// ```
     ///
-    /// and relative to √v ≥ s₀·(1 − 1.6u) the terms are at most 1.14u²,
-    /// O(u³), 1.51u² and 2.52u², each times (1 + O(u)): 5.2u²·(1 + O(u)),
-    /// stated as 8u². The renormalization is exact: |s₁| ≤ 1.51u·(1 + O(u))·s₀,
-    /// so [`Dd::from_pair`]'s precondition holds.
+    /// and relative to √v ≥ s₀·(1 − 6.1u) the terms are at most 21.5u²,
+    /// O(u³), 6.6u² and 12.7u², each times (1 + O(u)): 40.8u²·(1 + O(u)),
+    /// stated as 64u². The renormalization is exact: |s₁| ≤ 6.6u·(1 + O(u))·s₀,
+    /// so the head dominates and [`Dd::from_pair`]'s precondition holds.
     #[inline]
     pub(crate) const fn square_root(self) -> Self {
-        let s0 = crate::algebraic::sqrt::sqrt(self.hi);
+        let s0 = sqrt_head(self.hi);
         let (p, e) = two_product(s0, s0);
         let t1 = self.hi - p; // exact: Sterbenz
         let t2 = t1 - e;
@@ -250,6 +251,59 @@ impl Dd {
         let s1 = r / (2.0 * s0);
         Self::from_pair(s0, s1)
     }
+}
+
+/// A multiply-only head for [`Dd::square_root`]: √h within 6u relative,
+/// for a normal h in [2⁻⁵⁰⁰, 2⁵⁰⁰] (the call sites pass v = 1 + a² in
+/// [1, 2⁵⁶]; the self-checks go further down; the reduction below is exact
+/// throughout and nothing can underflow).
+///
+/// # The bound
+///
+/// h = t·4^j exactly, with t in [1, 4): subtracting the even part 2j from
+/// the exponent field changes only that field. The starting line
+/// y₀ = 1 − t/8 lies within −12.5%..+8.9% of 1/√t on [1, 4): its relative
+/// error e(t) = (1 − t/8)·√t − 1 has one interior extremum, at t = 8/3,
+/// where e = +0.0887, with e(1) = −0.125 and e(4) = 0. Write eᵢ for yᵢ's
+/// relative error against 1/√t. One Newton step y ← y·(1.5 − 0.5·t·y²)
+/// maps e to −(3/2)e² − (1/2)e³ exactly, and its four rounded operations
+/// (0.5·t is exact) perturb the result by at most 4.1u relatively, so
+///
+/// ```text
+/// e_next ≤ 1.5·e²·(1 + |e|) + 4.1u.
+/// ```
+///
+/// From e₀ ≤ 0.125: e₁ ≤ 0.0264, e₂ ≤ 0.00108, e₃ ≤ 1.76·10⁻⁶,
+/// e₄ ≤ 4.7·10⁻¹², e₅ ≤ 4.2u. The head fl(t·y₅) adds one more rounding
+/// and the factor 2^j is exact, so the result is √h·(1 + γ) with
+/// |γ| ≤ 5.3u, stated as 6u.
+///
+/// The crate's correctly rounded `sqrt` is not used here: its integer
+/// phase buys correct rounding of the head, which [`Dd::square_root`]'s
+/// correction step does not need.
+#[inline]
+#[allow(
+    clippy::many_single_char_names,
+    reason = "e, j and t are the derivation's own symbols"
+)]
+const fn sqrt_head(h: f64) -> f64 {
+    let bits = h.to_bits();
+    #[allow(clippy::cast_possible_wrap, reason = "the field is 523..=1523")]
+    let e = ((bits >> 52) as i64) - 1023;
+    let j = if e >= 0 { e / 2 } else { (e - 1) / 2 }; // floor(e/2)
+    #[allow(clippy::cast_possible_wrap, clippy::cast_sign_loss)]
+    // Shifting the exponent field by the even amount 2j is exact; for j < 0
+    // the signed subtraction adds. The result's field is 1023 or 1024.
+    let t = f64::from_bits((bits as i64 - ((2 * j) << 52)) as u64);
+    let mut y = 1.0 - 0.125 * t;
+    let mut i = 0;
+    while i < 5 {
+        y = y * (1.5 - 0.5 * t * y * y);
+        i += 1;
+    }
+    #[allow(clippy::cast_sign_loss, reason = "j + 1023 is in 773..=1273")]
+    let scale = f64::from_bits(((j + 1023) as u64) << 52); // 2^j, exact
+    (t * y) * scale
 }
 
 // ===========================================================================
@@ -507,11 +561,11 @@ mod tests {
         }
     }
 
-    /// The square root's stated error exponent: |S − √v| ≤ 8u²·√v gives
-    /// |S² − v| = |S − √v|·|S + √v| ≤ 16u²·v·(1 + O(u²)) < 2^(v's exponent
-    /// − 101). Raising it by 8 bits makes the self-check fail, which shows
+    /// The square root's stated error exponent: |S − √v| ≤ 64u²·√v gives
+    /// |S² − v| = |S − √v|·|S + √v| ≤ 128u²·v·(1 + O(u²)) < 2^(v's exponent
+    /// − 98). Raising it by 8 bits makes the self-check fail, which shows
     /// the check would catch an understated bound.
-    const SQRT_ERR_SHIFT: i64 = 101;
+    const SQRT_ERR_SHIFT: i64 = 98;
 
     /// S² − v is a sum of four products of doubles and the two parts of −v,
     /// held exactly by the crate's accumulator; its exponent against v's
@@ -533,7 +587,7 @@ mod tests {
         }
     }
 
-    /// `Dd::square_root` within its stated 8u² on 1,000 dense positive operands.
+    /// `Dd::square_root` within its stated 64u² on 1,000 dense positive operands.
     #[test]
     fn dd_sqrt_stays_within_its_stated_bound() {
         let mut rng = Rng(0x00D1_CE5E_ED00_0004);

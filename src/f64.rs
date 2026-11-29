@@ -9,7 +9,8 @@
 
 pub use crate::algebraic::cbrt::cbrt;
 pub use crate::algebraic::fma::fma;
-pub use crate::algebraic::hypot::{hypot, hypot3, hypotn};
+pub use crate::algebraic::hypot::hypot;
+pub use crate::algebraic::hypot3::{hypot3, hypotn};
 pub use crate::algebraic::midpoint::midpoint;
 pub use crate::algebraic::rsqrt::rsqrt;
 pub use crate::algebraic::sqrt::sqrt;
@@ -21,11 +22,29 @@ pub use crate::primitives::minmax::{clamp, fmax, fmaximum, fmin, fminimum};
 pub use crate::primitives::rem::{fmod, rem_euclid, remainder, remquo};
 pub use crate::primitives::round::{ceil, floor, round, roundeven, trunc};
 pub use crate::transcendental::asinh::asinh;
+pub use crate::transcendental::atan::atan;
 pub use crate::transcendental::atanh::atanh;
 pub use crate::transcendental::cosh::cosh;
 pub use crate::transcendental::exp::exp;
 pub use crate::transcendental::expm1::expm1;
 pub use crate::transcendental::log::log;
 pub use crate::transcendental::log1p::log1p;
+pub use crate::transcendental::sincos::{cos, sin, sincos};
 pub use crate::transcendental::sinh::sinh;
+pub use crate::transcendental::tan::tan;
 pub use crate::transcendental::tanh::tanh;
+
+/// Elementary functions without a proof of correct rounding over the whole
+/// domain.
+///
+/// Every function here is correctly rounded on every known hard case and
+/// carries an accurate path wide enough that a missed hard case is
+/// implausible; that claim is documented as an estimate, never as a proof.
+/// Unlike the rest of the crate, a function here may change its returned
+/// bits in a patch release, only to correct a misrounding, recorded in the
+/// changelog. A function that gains a proof moves to the flat path, and
+/// its name here becomes a deprecated alias until the next breaking
+/// release.
+pub mod empirical {
+    pub use crate::transcendental::atan2::atan2;
+}

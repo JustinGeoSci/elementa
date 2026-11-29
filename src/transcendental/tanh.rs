@@ -19,7 +19,7 @@
 //! **Fast path.** E as a double-double from `expm1`'s fast kernel at 2a
 //! (within `EXPM1_FAST_TOTAL` relative), D = E + 2 by the double-double
 //! add-a-double, Q = E/D by the double-double division, then Ziv's test
-//! with ε = 2⁻⁶¹. **Accurate path.** E from `expm1`'s 192-bit kernel
+//! with ε = 2⁻⁶². **Accurate path.** E from `expm1`'s 192-bit kernel
 //! (within `EXPM1_WIDE_TOTAL` relative), D = E + 2 and Q = E·(1/D) in the
 //! 192-bit number, within 2⁻¹⁶⁷, rounded once.
 //!
@@ -80,8 +80,10 @@ use super::ziv::round_dd;
 // Error budgets
 // ===========================================================================
 
-/// The fast path's stated relative bound, the ε the rounding test uses.
-const TANH_FAST_REL: f64 = neg_pow2(61);
+/// The fast path's stated relative bound, the ε the rounding test uses:
+/// 2⁻⁶², the same figure `expm1` itself proves, since the quotient adds
+/// only the 2⁻¹⁰⁰-level terms below (the budget assert checks the sum).
+const TANH_FAST_REL: f64 = neg_pow2(62);
 
 /// E's error through the quotient. The computed Ê = E·(1 + e) with
 /// |e| ≤ `EXPM1_FAST_TOTAL` feeds both the numerator and the denominator,

@@ -61,15 +61,15 @@
 //!   2⁻¹¹³. For 2¹⁰¹·⁵ < x < 2¹¹², CORE-MATH's `log.wc` (lines 6371–6372)
 //!   lists the worst cases of log with at least 47 identical bits after the
 //!   rounding bit. The file words that statement as an expectation ("we
-//!   should have all worst cases with 47 identical bits or more"); an
-//!   independent `BaCSeL` search over the eleven binades 2¹⁰¹ ≤ x < 2¹¹²
-//!   reproduced the list exactly, which confirms it is complete there. So
-//!   every unlisted x has log x more than 2⁻⁴⁸ ulp, so more than 2⁻⁹⁴, from
-//!   every breakpoint, far above 1/x, and log1p's own distance is over
-//!   2⁻⁹⁵. Each listed x in the gap is a finite case, checked directly
-//!   against the oracle by a named test. The code needs no separate branch
-//!   above the bound: the general path computes log(1 + x) itself, within
-//!   2⁻¹⁶⁷.
+//!   should have all worst cases with 47 identical bits or more"). A
+//!   complete search of 2¹⁰¹ ≤ x < 2¹¹² with `BaCSeL` 4.0 (commit
+//!   `e372414b`, option `-m 48`), concluded 2026-11-21, reproduced the list
+//!   exactly, which confirms it is complete there. So every unlisted x has
+//!   log x more than 2⁻⁴⁸ ulp, so more than 2⁻⁹⁴, from every breakpoint, far
+//!   above 1/x, and log1p's own distance is over 2⁻⁹⁵. Each listed x in the
+//!   gap is a finite case, checked directly against the oracle by a named test.
+//!   The code needs no separate branch above the bound: the general path computes
+//!   log(1 + x) itself, within 2⁻¹⁶⁷.
 //!
 //! The bounds are sums of named terms in the "Error budgets" section below,
 //! each checked at compile time. The small branch's polynomial terms are the

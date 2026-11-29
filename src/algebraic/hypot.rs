@@ -109,7 +109,7 @@ const fn add_square(acc: &mut Exact, bits: u64) {
 ///   returns as +0. A single element gives √(M²·4^e) = M·2^e = |x|
 ///   exactly.
 /// - **No panic:** the loop indexes only with `i < xs.len()`.
-const fn hypot_engine(xs: &[f64]) -> f64 {
+pub(super) const fn hypot_engine(xs: &[f64]) -> f64 {
     let mut acc = Exact::zero();
     let mut saw_nan = false;
     let mut i = 0;
@@ -137,10 +137,10 @@ const fn hypot_engine(xs: &[f64]) -> f64 {
 
 /// Below this magnitude (as bits: 2⁻⁹⁶⁰) the larger argument goes to the
 /// exact engine, so the fast path never meets a subnormal square.
-const FAST_MIN_BITS: u64 = (1023 - 960) << 52;
+pub(super) const FAST_MIN_BITS: u64 = (1023 - 960) << 52;
 
 /// The early return's gap: b < 2^(k − 60) returns a.
-const EARLY_GAP: i64 = 60;
+pub(super) const EARLY_GAP: i64 = 60;
 
 /// The correction steps the fast path allows before handing the input to
 /// the exact engine (claim 3 at [`hypot_fast`]).
@@ -151,17 +151,17 @@ const STEPS: u32 = 2;
 const FILTER_C: f64 = 8.0;
 
 /// u = 2⁻⁵³, the unit roundoff.
-const U: f64 = 1.0 / 9_007_199_254_740_992.0;
+pub(super) const U: f64 = 1.0 / 9_007_199_254_740_992.0;
 
 /// 2^k as a double, for −1022 ≤ k ≤ 1023 (a normal power of two).
 #[inline]
-const fn pow2(k: i64) -> f64 {
+pub(super) const fn pow2(k: i64) -> f64 {
     #[allow(clippy::cast_sign_loss, reason = "k + 1023 is in 1..=2046")]
     f64::from_bits(((k + 1023) as u64) << 52)
 }
 
 /// Adds the finite double t to the accumulator exactly.
-const fn add_term(acc: &mut Exact, t: f64) {
+pub(super) const fn add_term(acc: &mut Exact, t: f64) {
     let bits = t.to_bits();
     let field = (bits & EXP_MASK) >> 52;
     let frac = bits & FRAC_MASK;
@@ -218,7 +218,7 @@ const fn exact_sign(t: &[f64; 7]) -> i32 {
 
 /// Where the estimate r stands against the correctly rounded root.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Step {
+pub(super) enum Step {
     Up,
     Down,
     Here,
@@ -247,6 +247,14 @@ const fn residual(r: f64, q: &Squares) -> ([f64; 5], f64, f64) {
 
 /// Decides which way, if any, r must move: the signs of S − m² for the
 /// midpoint m above r and the one below, ties to the even neighbor.
+///
+/// Kept as a plain function rather than the `false` case of a const
+/// generic: folding a disabled tie branch out of a generic body leaves
+/// different MIR (mutable bindings, extra blocks), and the compiled copy
+/// carried about a dozen extra moves and branches on paths this function
+/// runs every call. The tie behavior lives in `position_tie_up`, and
+/// `position_with` folds to one or the other at compile time, so every
+/// call site and test keeps its name.
 #[inline]
 const fn position(r: f64, q: &Squares) -> Step {
     let (t, base, mag) = residual(r, q);
@@ -290,8 +298,68 @@ const fn position(r: f64, q: &Squares) -> Step {
     Step::Here
 }
 
+/// `position` for the tie route: the caller knows one further strictly
+/// positive term was dropped from S, so an exact tie on either midpoint
+/// sits in truth just above it and is pushed upward.
+#[inline]
+const fn position_tie_up(r: f64, q: &Squares) -> Step {
+    let (t, base, mag) = residual(r, q);
+    let bits = r.to_bits();
+    // ulp(r) = 2^(e − 52) for r in [2^e, 2^(e+1)); h is half of it.
+    let ulp = f64::from_bits(bits & EXP_MASK) * (2.0 * U);
+    let h = 0.5 * ulp;
+    // S − (r + h)² = (S − r²) − 2rh − h², with 2rh = r·ulp and h² exact
+    // power-of-two multiples. No parity test: a mapped tie never reaches
+    // a ties-to-even decision.
+    let mut up = sign_of_sum(
+        base,
+        mag,
+        &[t[0], t[1], t[2], t[3], t[4], -(r * ulp), -(h * h)],
+    );
+    if up == 0 {
+        up = 1; // the dropped term pushes an exact tie upward
+    }
+    if up > 0 {
+        return Step::Up;
+    }
+    // The gap below a power of two is half the gap above it.
+    let h_lo = if bits & FRAC_MASK == 0 { 0.5 * h } else { h };
+    // S − (r − h_lo)² = (S − r²) + 2r·h_lo − h_lo².
+    let mut dn = sign_of_sum(
+        base,
+        mag,
+        &[
+            t[0],
+            t[1],
+            t[2],
+            t[3],
+            t[4],
+            r * (2.0 * h_lo),
+            -(h_lo * h_lo),
+        ],
+    );
+    if dn == 0 {
+        dn = 1; // S sits just above the midpoint below r
+    }
+    if dn < 0 {
+        return Step::Down;
+    }
+    Step::Here
+}
+
+/// The two midpoint deciders behind one name: `TIE_UP` folds to
+/// [`position_tie_up`] or `position` at compile time.
+#[inline]
+const fn position_with<const TIE_UP: bool>(r: f64, q: &Squares) -> Step {
+    if TIE_UP {
+        position_tie_up(r, q)
+    } else {
+        position(r, q)
+    }
+}
+
 /// Newton steps for 1/√t in route A's estimate.
-const RSQRT_STEPS: u32 = 4;
+pub(super) const RSQRT_STEPS: u32 = 4;
 
 /// Route A's estimate of √S: a multiply-only reciprocal square root of
 /// s = fl(x2h + y2h), then one residual step on the exact squares
@@ -379,6 +447,20 @@ const fn estimate(q: &Squares) -> f64 {
 ///    round-to-nearest (§4.3.1, p. 27). Below k = 1023 nothing overflows,
 ///    and k ≥ −960 keeps every result normal.
 /// 7. **Below 2⁻⁹⁶⁰ the exact engine runs.**
+/// 8. **A third square below the residual lattice only breaks ties upward**
+///    (`TIE_UP`, used by [`hypot3`]). Every term the midpoint tests sum is
+///    a multiple of 2⁻²²⁴: x2h, x2l, and r's exact square halves lie on
+///    ulp(xs)² ≥ 2⁻¹⁰⁶ and ulp(r)² ≥ 2⁻¹⁰⁸ granules, y2h and y2l on
+///    ulp(ys)² ≥ 2⁻²²⁴ granules (ys ≥ 2⁻⁶⁰ by claim 1), the two-sum parts
+///    stay on their inputs' lattice, and r·ulp(r) and the h² terms are
+///    power-of-two multiples of 2⁻¹⁰⁵. So each exact midpoint residual
+///    d = a² + b² − m² (scaled) is zero or at least 2⁻²²⁴ in magnitude.
+///    With a third operand whose scaled square c² lies in (0, 2⁻⁹⁰⁰), the
+///    full residual d + c² has d's sign whenever d ≠ 0, and is positive
+///    when d = 0. Reading an exact zero as positive therefore decides
+///    √(a² + b² + c²) correctly, the estimate is unmoved (c² shifts the
+///    root by under 2⁻⁹⁰⁰), and no tie can occur: d = −c² is impossible,
+///    since 0 < c² < 2⁻²²⁴.
 ///
 /// The midpoint test itself: for m = r + h with h half an ulp of r,
 /// m² = r² + 2rh + h², where r² = r2h + r2l exactly, 2rh = r·ulp(r) and h²
@@ -387,13 +469,20 @@ const fn estimate(q: &Squares) -> f64 {
 /// are within a factor (1 ± 8u) of each other.
 #[inline]
 const fn hypot_fast(ab: u64, bb: u64, k: i64) -> Option<f64> {
-    hypot_fast_counted(ab, bb, k).0
+    hypot_fast_counted::<false>(ab, bb, k).0
 }
 
 /// [`hypot_fast`], also returning how many correction steps it took (the
-/// step-count self-check reads it).
+/// step-count self-check reads it). `TIE_UP` is `hypot3`'s claim 8: the
+/// decision covers a² + b² + c² for a strictly positive c² below the
+/// residual lattice, which the midpoint tests see only as an exact zero
+/// turned positive.
 #[inline]
-const fn hypot_fast_counted(ab: u64, bb: u64, k: i64) -> (Option<f64>, u32) {
+pub(super) const fn hypot_fast_counted<const TIE_UP: bool>(
+    ab: u64,
+    bb: u64,
+    k: i64,
+) -> (Option<f64>, u32) {
     let k1 = k / 2;
     let k2 = k - k1;
     let (s1, s2) = (pow2(-k1), pow2(-k2));
@@ -411,14 +500,14 @@ const fn hypot_fast_counted(ab: u64, bb: u64, k: i64) -> (Option<f64>, u32) {
     let mut r = estimate(&q);
     let mut i = 0;
     while i < STEPS {
-        match position(r, &q) {
+        match position_with::<TIE_UP>(r, &q) {
             Step::Up => r = f64::from_bits(r.to_bits() + 1),
             Step::Down => r = f64::from_bits(r.to_bits() - 1),
             Step::Here => return (Some(r * pow2(k)), i),
         }
         i += 1;
     }
-    if matches!(position(r, &q), Step::Here) {
+    if matches!(position_with::<TIE_UP>(r, &q), Step::Here) {
         (Some(r * pow2(k)), STEPS)
     } else {
         (None, STEPS + 1)
@@ -472,37 +561,6 @@ pub const fn hypot(x: f64, y: f64) -> f64 {
     }
 }
 
-/// The three-dimensional Euclidean norm √(x² + y² + z²), correctly rounded,
-/// never negative.
-///
-/// The rules extend `hypot`'s: any infinite argument gives +∞, even when
-/// another is NaN; otherwise any NaN gives the canonical NaN; all zeros give
-/// +0; and a finite result is the exact root rounded once, to nearest with
-/// ties to even, overflowing to +∞ and possibly subnormal. The result does
-/// not depend on the order or the signs of the arguments, and
-/// `hypot3(x, y, z)` equals `hypotn(&[x, y, z])` bit for bit, as
-/// `hypot3(x, y, 0)` equals `hypot(x, y)`.
-#[must_use]
-pub const fn hypot3(x: f64, y: f64, z: f64) -> f64 {
-    hypot_engine(&[x, y, z])
-}
-
-/// The Euclidean norm of a slice, √(Σxᵢ²), correctly rounded, never
-/// negative, for any length.
-///
-/// Every square is accumulated exactly (no term is ever lost, however
-/// small), and the root is rounded once, to nearest with ties to even. Any
-/// infinite element gives +∞, even when another element is NaN and
-/// wherever it sits in the slice; otherwise any NaN gives the canonical
-/// NaN. An empty slice or a slice of zeros gives +0, and a single element
-/// gives its absolute value exactly. The result does not depend on the
-/// order or the signs of the elements, and it agrees bit for bit with
-/// `hypot` and `hypot3` on two and three elements.
-#[must_use]
-pub const fn hypotn(xs: &[f64]) -> f64 {
-    hypot_engine(xs)
-}
-
 // ===========================================================================
 // Self-checks
 // ===========================================================================
@@ -540,7 +598,7 @@ mod tests {
         if bb < gap << 52 {
             return None;
         }
-        Some(hypot_fast_counted(ab, bb, k))
+        Some(hypot_fast_counted::<false>(ab, bb, k))
     }
 
     /// Pythagorean ties (2mn, m² − n², m² + n²) with the hypotenuse odd in
@@ -818,12 +876,12 @@ mod tests {
                 y2l,
             };
             assert!(
-                matches!(super::position(2.0, &q), super::Step::Down),
+                matches!(super::position_with::<false>(2.0, &q), super::Step::Down),
                 "{x:#x}"
             );
             let below = f64::from_bits(0x3FFF_FFFF_FFFF_FFFF);
             assert!(
-                matches!(super::position(below, &q), super::Step::Here),
+                matches!(super::position_with::<false>(below, &q), super::Step::Here),
                 "{x:#x}"
             );
         }

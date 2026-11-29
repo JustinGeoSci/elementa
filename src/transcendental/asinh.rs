@@ -18,10 +18,19 @@
 //! so t's relative error reaches the result undamped at worst, and nothing
 //! in the function cancels.
 //!
-//! **Fast path, a < `A_BIG` = 2²⁶.** a² exactly by `two_product`; v = 1 + a²;
+//! **Fast path, a < `A_MID` = 2⁻⁴.** a² exactly by `two_product`; v = 1 + a²;
 //! s = √v by the double-double square root; t = a + a²/(1 + s) by the
 //! double-double division and additions of positive terms; then the shared
-//! double-double-argument log1p kernel. Ziv's test with ε = 2⁻⁶³.
+//! double-double-argument log1p kernel. Ziv's test with ε = 2⁻⁶³. The
+//! division form exists for this branch alone: it carries a²'s full
+//! relative accuracy where s − 1 would cancel.
+//!
+//! **Fast path, `A_MID` ≤ a < `A_BIG` = 2²⁶.** Here 1 + t = a + s directly
+//! (both positive, no cancellation, no division): asinh a = log(a + s), by
+//! the shared log kernel on the head with the low part folded in as
+//! `log1p_dd`'s general branch folds its own. The threshold keeps the
+//! result at least asinh(2⁻⁴) > 2⁻⁴·(1 − 2⁻¹¹), so an error of a + s
+//! reaches the result amplified by at most 1/log(a + s) < 17 (`MID_AMP`).
 //!
 //! **Fast path, a ≥ `A_BIG`.** a² would overflow from 2⁵¹², so the large-
 //! argument form is used instead:
@@ -104,17 +113,17 @@ const ASINH_FAST_REL: f64 = neg_pow2(63);
 /// positive, so a relative error in an operand reaches a sum or quotient
 /// scaled by at most 1:
 /// - v = 1 + a² (`add_f64`, both positive): 2u².
-/// - s = √v: half of v's error, u², plus the square root's 8u²: 9u².
-/// - 1 + s (`add_f64`): s's 9u² scaled by s/(1 + s) ≤ 1, plus 2u²: 11u².
+/// - s = √v: half of v's error, u², plus the square root's 64u²: 65u².
+/// - 1 + s (`add_f64`): s's 65u² scaled by s/(1 + s) ≤ 1, plus 2u²: 67u².
 /// - a²/(1 + s) (`Dd::div`, 16u²; its precondition holds: a² is in
-///   [2⁻⁵², 2⁵²], 1 + s in [2, 2²⁷], every intermediate between 2⁻¹⁰⁶ and
-///   2⁵⁴): 11u² + 16u² = 27u².
-/// - t = a + a²/(1 + s) (`add_f64`): the quotient's 27u² scaled by at most 1,
-///   plus 2u²: 29u².
+///   [2⁻⁵², 2⁻⁷], 1 + s in [2, 2.01], every intermediate between 2⁻¹⁰⁶ and
+///   2⁵⁴): 67u² + 16u² = 83u².
+/// - t = a + a²/(1 + s) (`add_f64`): the quotient's 83u² scaled by at most 1,
+///   plus 2u²: 85u².
 ///
-/// So t is within 29u² < 2⁻¹⁰¹·¹ relative (u = 2⁻⁵³), and log1p's condition
-/// number ≤ 1 carries that to the result. Bounded by 2⁻¹⁰¹.
-const SMALL_T: f64 = neg_pow2(101);
+/// So t is within 85u² < 2⁻⁹⁹·⁵ relative (u = 2⁻⁵³), and log1p's condition
+/// number ≤ 1 carries that to the result. Bounded by 2⁻⁹⁹.
+const SMALL_T: f64 = neg_pow2(99);
 
 /// The small branch's total relative error: t's error through log1p, and
 /// the kernel's own.
@@ -125,6 +134,36 @@ const SMALL_TOTAL: f64 = SMALL_T + LOG1P_DD_TOTAL;
               dead-code pass does not count uses inside `const _` items)"
 )]
 const SMALL_BUDGET_HOLDS: () = assert!(SMALL_TOTAL * SUM_SLACK <= ASINH_FAST_REL);
+
+/// The middle branch's u = a + s, relative: s's 65u² (as the small
+/// branch's) scaled by s/(a + s) ≤ 1, plus the addition's 2u²: 67u².
+/// Bounded by 2⁻⁹⁶.
+const MID_U: f64 = neg_pow2(96);
+
+/// The middle branch's amplification: an error of u = a + s reaches
+/// log(a + s) divided by log(a + s) = asinh a ≥ asinh(`A_MID`) >
+/// 2⁻⁴·(1 − 2⁻¹¹) (the series a − a³/6 + ⋯ is alternating with decreasing
+/// terms), so scaled by at most 16·(1 + 2⁻¹⁰) < 17.
+const MID_AMP: f64 = 17.0;
+
+/// The middle branch's kernel: `log_kernel_dd`'s exported total, relative
+/// to log(uₕ), which is the result up to the low-part correction.
+const MID_KERNEL: f64 = LOG_FAST_TOTAL;
+
+/// The middle branch's low-part fold: log u = log uₕ + log(1 + uₗ/uₕ),
+/// with |uₗ/uₕ| ≤ u. The identity's curvature (u²/2), the division's
+/// rounding (u·u), and the final `add_f64` (2u² of the sum) are absolute
+/// at the u² scale against a result above 2⁻⁵: under 2⁻⁹⁵.
+const MID_CORR: f64 = neg_pow2(95);
+
+/// The middle branch's total relative error.
+const MID_TOTAL: f64 = MID_U * MID_AMP + MID_KERNEL + MID_CORR;
+#[allow(
+    dead_code,
+    reason = "evaluated at compile time for its assertion; never read (Rust 1.88's \
+              dead-code pass does not count uses inside `const _` items)"
+)]
+const MID_BUDGET_HOLDS: () = assert!(MID_TOTAL * SUM_SLACK <= ASINH_FAST_REL);
 
 /// The large branch's log a: the kernel's relative error, against log a,
 /// which is below asinh a (log a ≥ 18.02 and asinh a > log a + 0.69), so at
@@ -204,6 +243,11 @@ pub const fn asinh(x: f64) -> f64 {
     if bits >> 63 == 1 { -r } else { r } // odd: negation is exact
 }
 
+/// The middle branch's lower edge, 2⁻⁴: above it 1/asinh(a) < 17
+/// (`MID_AMP`), below it the division form guards the cancellation in
+/// s − 1.
+const A_MID: f64 = 0.0625;
+
 /// The fast path for a = |x| in [`X_TINY_AS`, MAX].
 #[inline]
 const fn asinh_fast(a: f64) -> Option<f64> {
@@ -216,6 +260,13 @@ const fn asinh_fast(a: f64) -> Option<f64> {
     let (sq, sq_err) = two_product(a, a); // a² exactly, a normalized pair
     let a2 = Dd { hi: sq, lo: sq_err };
     let s = a2.add_f64(1.0).square_root();
+    if a >= A_MID {
+        // 1 + t = a + s exactly in exact arithmetic: a² = (s − 1)(s + 1).
+        // Both terms are positive, so no cancellation and no division.
+        let u = s.add_f64(a);
+        let mid = log_kernel_dd(u.hi).add_f64(u.lo / u.hi);
+        return round_dd(mid, ASINH_FAST_REL);
+    }
     let t = a2.div(s.add_f64(1.0)).add_f64(a);
     round_dd(log1p_dd(t), ASINH_FAST_REL)
 }
@@ -238,7 +289,7 @@ pub(super) const fn asinh_wide(a: Wide) -> Wide {
 
 #[cfg(test)]
 mod tests {
-    use super::{asinh_fast, asinh_wide};
+    use super::{A_MID, asinh_fast, asinh_wide};
     use crate::transcendental::tables::asinh_atanh_tables as t;
     use crate::transcendental::wide::Wide;
 
@@ -372,4 +423,39 @@ mod tests {
         (0x4190_0000_0000_0001, 0x4032_B708_8723_20E2), // just above A_BIG: the large branch
         (0x7FEF_FFFF_FFFF_FFFF, 0x4086_33CE_8FB9_F87E), // MAX
     ];
+
+    /// The middle branch against the accurate path: across the seam at
+    /// `A_MID` (32 doubles each side), and on a deterministic spread over
+    /// [2⁻⁴, 2²⁶), every accepted fast result equals the accurate path's
+    /// rounding, and the fast path declines rarely.
+    #[test]
+    fn asinh_mid_branch_agrees_with_the_accurate_path() {
+        fn check(a: f64, declined: &mut u32, total: &mut u32) {
+            let want = asinh_wide(Wide::from_f64(a)).to_f64();
+            *total += 1;
+            match asinh_fast(a) {
+                Some(r) => assert_eq!(r.to_bits(), want.to_bits(), "asinh at {a:e}"),
+                None => *declined += 1,
+            }
+        }
+        let (mut declined, mut total) = (0_u32, 0_u32);
+        let mid = A_MID.to_bits();
+        for k in 0..=64_u64 {
+            check(f64::from_bits(mid - 32 + k), &mut declined, &mut total);
+        }
+        let mut state = 0x00A5_1239_0000_0001_u64;
+        for _ in 0..20_000 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            // Exponents 2^-5..2^26, random significands.
+            let field = 1018 + state % 31;
+            check(
+                f64::from_bits((field << 52) | (state >> 12)),
+                &mut declined,
+                &mut total,
+            );
+        }
+        assert!(declined * 16 < total, "declined {declined} of {total}");
+    }
 }

@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.1.3] - 2026-11-28
+
+### Added
+
+#### Circular functions
+
+- `sin`: the sine (IEEE 754 `sin`), correctly rounded over the whole range.
+- `cos`: the cosine (IEEE 754 `cos`), correctly rounded over the whole range.
+- `sincos`: the sine and cosine of one argument from one reduction, each correctly rounded and bit for bit equal to `sin` and `cos`.
+- `tan`: the tangent (IEEE 754 `tan`), correctly rounded over the whole range.
+- `atan`: the arctangent (IEEE 754 `atan`), correctly rounded.
+
+#### The `empirical` module
+
+- `empirical::atan2`: the two-argument arctangent (IEEE 754 `atan2`), correctly rounded on every known hard case; the chance that any input is misrounded is estimated below 2⁻¹⁰⁰, which is an estimate, not a proof. The new `empirical` module holds elementary functions that have no proof of correct rounding over the whole domain yet; a function there may change its returned bits in a patch release, only to correct a misrounding.
+
+### Changed
+
+- `hypot3` and `hypotn` decide most inputs by a fast route: a floating-point estimate of the root over three squares, confirmed by an exact midpoint test. Every other input still takes the exact computation, which also decides any case the fast route can't.
+- `fmin` and `fmax` handle NaN operands off their common path, so ordinary operands take fewer operations.
+- `asinh` and `tanh` evaluate faster.
+- `log1p`'s documentation now describes the complete search that confirms the hard-case list behind its correct rounding for 2¹⁰¹ ≤ x < 2¹¹².
+- No returned bit of any 0.1.2 function changed.
+
 ## [0.1.2] - 2026-11-22
 
 ### Added
@@ -48,7 +72,7 @@
 
 - `sqrt` faster: Now starts from a fast floating-point estimate, built from multiplications only, and corrects 
   it with a few exact integer steps. An exact test still decides the result, so the estimate affects only the speed.
-- `fmin`, `fmax`, `fminimum` and `fmaximum` faster: Now compare their operands' bit patterns as integers ordered
+- `fmin`, `fmax`, `fminimum`, and `fmaximum` faster: Now compare their operands' bit patterns as integers ordered
   like the values themselves, and select the result with integer masks instead of a branch, so their speed no longer 
   depends on how predictable the inputs are. `clamp` uses them too.
 - No returned bit of any 0.1.0 function changed.
@@ -63,6 +87,7 @@ Functions: `frexp`, `ldexp`, `scalbn`, `logb`, `ilogb`, `next_up`,
 `round`, `roundeven`, `fmod`, `remainder`, `remquo`, `fmin`, `fmax`,
 `fminimum`, `fmaximum`, `sqrt`.
 
+[0.1.3]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.3
 [0.1.2]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.2
 [0.1.1]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.1
 [0.1.0]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.0

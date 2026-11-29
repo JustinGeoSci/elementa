@@ -74,9 +74,21 @@ const fn select(pick_a: bool, a: u64, b: u64) -> u64 {
 #[doc(alias = "minimumNumber")]
 pub const fn fmin(x: f64, y: f64) -> f64 {
     let (xb, yb) = (x.to_bits(), y.to_bits());
-    let r = select(order_key(xb) <= order_key(yb), xb, yb); // fmin: ties keep x
-    let r = select(is_nan(xb), yb, r); // fmin: a NaN x loses
-    let r = select(is_nan(yb), xb, r); // fmin: a NaN y loses
+    if is_nan(xb) || is_nan(yb) {
+        return fmin_nan(xb, yb); // rare, and the same bits as before
+    }
+    f64::from_bits(select(order_key(xb) <= order_key(yb), xb, yb)) // ties keep x
+}
+
+/// [`fmin`]'s NaN cases, out of the common path: a lone NaN loses, two
+/// NaNs give the canonical NaN.
+#[cold]
+#[inline(never)]
+const fn fmin_nan(xb: u64, yb: u64) -> f64 {
+    // At least one argument is a NaN. A lone NaN loses to the number: when x
+    // is the NaN the select takes y, and when y is the NaN it keeps x. Two
+    // NaNs collapse to the canonical quiet NaN.
+    let r = select(is_nan(xb), yb, xb); // fmin: a NaN x loses
     f64::from_bits(select(is_nan(xb) & is_nan(yb), CANONICAL_NAN, r)) // fmin: two NaNs
 }
 
@@ -95,9 +107,20 @@ pub const fn fmin(x: f64, y: f64) -> f64 {
 #[doc(alias = "maximumNumber")]
 pub const fn fmax(x: f64, y: f64) -> f64 {
     let (xb, yb) = (x.to_bits(), y.to_bits());
-    let r = select(order_key(xb) >= order_key(yb), xb, yb); // fmax: ties keep x
-    let r = select(is_nan(xb), yb, r); // fmax: a NaN x loses
-    let r = select(is_nan(yb), xb, r); // fmax: a NaN y loses
+    if is_nan(xb) || is_nan(yb) {
+        return fmax_nan(xb, yb); // rare, and the same bits as before
+    }
+    f64::from_bits(select(order_key(xb) >= order_key(yb), xb, yb)) // ties keep x
+}
+
+/// [`fmax`]'s NaN cases, out of the common path, as [`fmin_nan`].
+#[cold]
+#[inline(never)]
+const fn fmax_nan(xb: u64, yb: u64) -> f64 {
+    // At least one argument is a NaN. A lone NaN loses to the number: when x
+    // is the NaN the select takes y, and when y is the NaN it keeps x. Two
+    // NaNs collapse to the canonical quiet NaN.
+    let r = select(is_nan(xb), yb, xb); // fmax: a NaN x loses
     f64::from_bits(select(is_nan(xb) & is_nan(yb), CANONICAL_NAN, r)) // fmax: two NaNs
 }
 
