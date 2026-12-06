@@ -43,7 +43,7 @@
 //! own correctly rounded `sqrt`, then an exact decision of which double is
 //! the correctly rounded root, by comparing the exact x² + y² against the
 //! squares of the midpoints next to the estimate. The engine above stays
-//! as the slow path, for tiny inputs and for anything the fast path can't
+//! as the accurate path, for tiny inputs and for anything the fast path can't
 //! confirm. Its argument is written at [`hypot_fast`]. Since the correctly
 //! rounded result is unique, both routes return identical bits wherever
 //! both apply, and `hypot` agrees bit for bit with `hypotn(&[x, y])`.
@@ -517,7 +517,7 @@ pub(super) const fn hypot_fast_counted<const TIE_UP: bool>(
 /// The exact engine for two arguments, kept out of line.
 #[cold]
 #[inline(never)]
-const fn hypot_slow(x: f64, y: f64) -> f64 {
+const fn hypot_accurate(x: f64, y: f64) -> f64 {
     hypot_engine(&[x, y])
 }
 
@@ -540,12 +540,12 @@ const fn hypot_slow(x: f64, y: f64) -> f64 {
 pub const fn hypot(x: f64, y: f64) -> f64 {
     let (xm, ym) = (x.to_bits() & !SIGN_MASK, y.to_bits() & !SIGN_MASK);
     if xm >= EXP_MASK || ym >= EXP_MASK {
-        return hypot_slow(x, y); // an infinity or a NaN: the engine's rules
+        return hypot_accurate(x, y); // an infinity or a NaN: the engine's rules
     }
     // For finite magnitudes the bit patterns order like the values.
     let (ab, bb) = if xm >= ym { (xm, ym) } else { (ym, xm) };
     if ab < FAST_MIN_BITS {
-        return hypot_slow(x, y); // a < 2^-960, zeros included
+        return hypot_accurate(x, y); // a < 2^-960, zeros included
     }
     #[allow(clippy::cast_possible_wrap)] // the field is 63..=2046
     let k = (ab >> 52) as i64 - 1023;
@@ -557,7 +557,7 @@ pub const fn hypot(x: f64, y: f64) -> f64 {
     }
     match hypot_fast(ab, bb, k) {
         Some(r) => r,
-        None => hypot_slow(x, y),
+        None => hypot_accurate(x, y),
     }
 }
 
@@ -571,7 +571,9 @@ pub const fn hypot(x: f64, y: f64) -> f64 {
     reason = "the self-checks use the module doc's notation: a, b, x, y, m, n, z, q, r, s, t"
 )]
 mod tests {
-    use super::{EARLY_GAP, FAST_MIN_BITS, Squares, exact_sign, hypot_fast_counted, hypot_slow};
+    use super::{
+        EARLY_GAP, FAST_MIN_BITS, Squares, exact_sign, hypot_accurate, hypot_fast_counted,
+    };
     use super::{EXP_MASK, FRAC_MASK, U, sign_of_sum, two_product, two_sum};
 
     /// A fixed `SplitMix64` stream.
@@ -653,7 +655,7 @@ mod tests {
             };
             if let Some((r, steps)) = fast(a, b) {
                 checked += 1;
-                let want = hypot_slow(a, b);
+                let want = hypot_accurate(a, b);
                 assert_eq!(
                     r.map(f64::to_bits),
                     Some(want.to_bits()),

@@ -1,17 +1,19 @@
 # elementa
 
-Deterministic, correctly rounded elementary functions for `no_std` Rust: the
-same bits on every target.
+Deterministic, correctly rounded elementary functions and exact IEEE 754 primitives.
 
 `elementa` is a pure-Rust library of floating-point functions on IEEE 754
 binary64 (`f64`) values: the exact operations IEEE 754 and C define for
 working with floating-point numbers (decomposition and scaling, neighbors and
 spacing, rounding to integer, remainders, and minimum and maximum), and the
-elementary functions, each correctly rounded. The current release (0.1.4)
+elementary functions, each correctly rounded. The current release (0.1.5)
 provides the exact primitives; the algebraic functions (roots, norms, a fused
-multiply-add, and an overflow-safe midpoint); the exponential, logarithmic,
-and hyperbolic functions; and the sine, cosine, tangent, and arctangent. It
-has no dependencies, needs no allocator, and builds for `no_std` targets.
+multiply-add, an overflow-safe midpoint, and integer powers, nth roots, and
+compound interest); the exponential and logarithmic functions in bases e, 2,
+and 10; the hyperbolic functions; and the sine, cosine, tangent, and
+arctangent. It has no dependencies, needs no allocator, and builds for
+`no_std` targets. The name comes from Euclid's *Elementa* (Greek *Stoicheia*), 
+meaning the building blocks from which everything else is constructed.
 
 Rust's standard library delegates these functions to the platform math
 library, so results differ by OS, by libm version, and sometimes by CPU. For
@@ -50,7 +52,9 @@ boundaries, infinities, and NaN, and every row is enforced by a named test.
 they can round twice through extended-precision registers.
 
 ** The empirical module (`elementa::f64::empirical`) holds elementary functions that are outside the proof 
-of correct rounding, today `atan2`, for which no proof over the whole domain exists yet. Each is deterministic
+of correct rounding, today `atan2`, `pown`, `rootn`, and `compoundn`, for which no proof over the whole domain
+exists yet. For the three powers, correct rounding is proven over part of the domain, and each function's
+documentation lists those regimes under their own heading. Each is deterministic
 by the same rules as the rest of the crate, correctly rounded on every known hard case, and carries
 an accurate path wide enough that a missed hard case is implausible: the chance that any input is
 misrounded is estimated below 2⁻¹⁰⁰, an estimate and not a proof. A function there may change its
@@ -58,8 +62,8 @@ returned bits in a patch release, only to correct a misrounding, recorded in the
 
 ## Functions
 
-All functions live under `elementa::f64` as free `const fn`s (`atan2` under
-`elementa::f64::empirical`), under their C23 names where C defines them, with `#[doc(alias)]` entries for the IEEE 754 and
+All functions live under `elementa::f64` as free `const fn`s (`atan2`, `pown`,
+`rootn`, and `compoundn` under `elementa::f64::empirical`), under their C23 names where C defines them, with `#[doc(alias)]` entries for the IEEE 754 and
 Rust standard library names. "Exact" means the result is always representable,
 so no rounding happens at all; "correctly rounded" means the exact result
 rounded once to the nearest `f64`, ties to even, with the proof in the
@@ -154,6 +158,17 @@ of the slice.
 | `fma` | IEEE 754 `fusedMultiplyAdd` | Correctly rounded |
 | `midpoint` | Library definition: (x + y) / 2 without overflow | Correctly rounded |
 
+#### Powers
+
+| Function | Defined by | Result |
+|---|---|---|
+| `empirical::pown` | IEEE 754 `pown` | Correctly rounded on every known hard case ** |
+| `empirical::rootn` | IEEE 754 `rootn` | Correctly rounded on every known hard case ** |
+| `empirical::compoundn` | IEEE 754 `compound` | Correctly rounded on every known hard case ** |
+
+The exponent n is an `i64`. `compoundn` computes (1 + x)ⁿ with 1 + x exact,
+never rounded first.
+
 ### Transcendental functions
 
 #### Exponential
@@ -162,6 +177,8 @@ of the slice.
 |---|---|---|
 | `exp` | IEEE 754 `exp` | Correctly rounded |
 | `expm1` | IEEE 754 `expm1` | Correctly rounded |
+| `exp2` | IEEE 754 `exp2` | Correctly rounded |
+| `exp10` | IEEE 754 `exp10` | Correctly rounded |
 
 #### Logarithmic
 
@@ -169,6 +186,8 @@ of the slice.
 |---|---|---|
 | `log` | IEEE 754 `log` | Correctly rounded |
 | `log1p` | IEEE 754 `logp1` | Correctly rounded |
+| `log2` | IEEE 754 `log2` | Correctly rounded |
+| `log10` | IEEE 754 `log10` | Correctly rounded |
 
 #### Circular
 
@@ -277,23 +296,26 @@ the worst-case data files of the CORE-MATH project
 under the MIT license. The same project's files for `sin` and `atan`
 (commit `48b66d27`), `cos` (commit `69f27672`), and `tan` (commit
 `42b48ae7`) back the proofs of `sin`, `cos`, `sincos`, and `tan` and add
-named test cases for `atan`, and its file for `atan2` (commit `6a93eafd`)
-holds the hard cases `empirical::atan2` is tested on. A selection of those
+named test cases for `atan`, its file for `exp10` (commit `48b66d27`)
+backs the proof of `exp10` for subnormal results, and its file for `atan2`
+(commit `6a93eafd`) holds the hard cases `empirical::atan2` is tested on. A selection of those
 inputs ships here as named test cases. Only the data files were used.
 
 ## References
 
 - *IEEE Standard for Floating-Point Arithmetic.* IEEE Std 754-2019, 22 July 2019. doi:10.1109/IEEESTD.2019.8766229.
 - ISO/IEC JTC1/SC22/WG14. *N3220: Working draft of ISO/IEC 9899:2024, Programming languages — C.* 2024. Annex F, IEC 60559 floating-point arithmetic.
-- J.-M. Muller, N. Brisebarre, F. de Dinechin, C.-P. Jeannerod, V. Lefèvre, G. Melquiond, N. Revol, D. Stehlé, and S. Torres. *Handbook of Floating-Point Arithmetic.* Birkhäuser, 2010. doi:10.1007/978-0-8176-4705-6. The error-free transformations and double-double operations; Chapter 11 (§11.2, pp. 382–385), the worst cases of argument reduction.
-- V. Lefèvre and J.-M. Muller. *Worst Cases for Correct Rounding of the Elementary Functions in Double Precision.* Report, August 14, 2003. The worst-case properties behind `exp` and `log`, and second sources for the circular functions.
+- J.-M. Muller, N. Brisebarre, F. de Dinechin, C.-P. Jeannerod, V. Lefèvre, G. Melquiond, N. Revol, D. Stehlé, and S. Torres. *Handbook of Floating-Point Arithmetic.* Birkhäuser, 2010. doi:10.1007/978-0-8176-4705-6. The error-free transformations and double-double operations; Chapter 11 (§11.2, pp. 382–385), the worst cases of argument reduction; Chapter 12, the exact cases (§12.4.1, pp. 429–430) and worst cases (Tables 12.4, 12.10, and 12.12) behind `exp2`, `exp10`, `log2`, and `log10`, and the search for integer powers (§12.5.2 and Table 12.17, pp. 458–459) behind `pown`.
+- V. Lefèvre and J.-M. Muller. *Worst Cases for Correct Rounding of the Elementary Functions in Double Precision.* Report, August 14, 2003. The worst-case properties behind `exp`, `log`, `exp2`, and `log2`, and second sources for the circular functions.
 - V. Lefèvre, T. Ly, and P. Zimmermann. "Computing Hard-to-Round Cases of sin, cos, tan in Double Precision." ARITH 2026, pp. 113–120. The search behind `sin`, `cos`, and `tan` at large arguments.
 - W. Kahan and S. McDonald. "Nearpi, a C program to exhibit large floating-point numbers very close to integer multiples of π/2." 1984. As cited by Lefèvre, Ly, and Zimmermann (2026, reference [8]): the continued-fraction method behind the argument-reduction analysis.
-- *BaCSeL* 4.0. <https://gitlab.inria.fr/zimmerma/bacsel>, commit `e372414b`. The tool behind the searches confirming `log1p`'s upper range and `atan`'s completeness; it implements the algorithms of the next three works.
+- *BaCSeL* 4.0. <https://gitlab.inria.fr/zimmerma/bacsel>, commit `e372414b`. The tool behind the searches confirming `log1p`'s upper range and `atan`'s completeness, and behind a complete search of `exp2` for −1074 ≤ x < −1022, concluded 2026-11-29, and a complete search of `log2` for 2⁻¹⁰⁷⁴ ≤ x < 2⁻¹⁰²⁴, concluded 2026-11-30; it implements the algorithms of the next three works.
 - G. Hanrot, V. Lefèvre, D. Stehlé, and P. Zimmermann. "Worst Cases for a Periodic Function Using Large Arguments." ARITH 18, Montpellier, 2007, pp. 133–140.
 - D. Stehlé. "On the Randomness of Bits Generated by Sufficiently Smooth Functions." ANTS VII, 2006, LNCS 4076, pp. 257–274.
 - D. Stehlé, V. Lefèvre, and P. Zimmermann. "Searching Worst Cases of a One-Variable Function Using Lattice Reduction." *IEEE Transactions on Computers* 54(3), 2005, pp. 340–346. doi:10.1109/TC.2005.55.
 - S. Boldo and G. Melquiond. "Emulation of FMA and Correctly Rounded Sums: Proved Algorithms Using Rounding to Odd." *IEEE Transactions on Computers* 57(4), April 2008, pp. 462–471. doi:10.1109/TC.2007.70819. Algorithm 1 and Theorem 4, behind `fma`.
+- P. Kornerup, C. Lauter, V. Lefèvre, N. Louvet, and J.-M. Muller. "Computing Correctly Rounded Integer Powers in Floating-Point Arithmetic." *ACM Transactions on Mathematical Software* 37(1), 2010, article 4. doi:10.1145/1644001.1644005. Algorithm 5 and Theorem 3, behind the iterated products of `pown`, `rootn`, and `compoundn`, and Table I, behind `pown`.
+- *NIST Digital Library of Mathematical Functions.* <https://dlmf.nist.gov/>, equations 4.2.19 and 4.6.4, accessed 2026-12-04. The series behind `rootn`'s starting estimate.
 
 ## License
 

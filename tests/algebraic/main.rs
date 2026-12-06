@@ -4,10 +4,13 @@
 //! Each module is self-contained; a static check keeps this list complete.
 
 mod cbrt;
+mod compoundn;
 mod fma;
 mod hypot;
 mod hypot3;
 mod hypotn;
 mod midpoint;
+mod pown;
+mod rootn;
 mod rsqrt;
 mod sqrt;

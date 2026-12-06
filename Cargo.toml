@@ -1,11 +1,12 @@
 [package]
 name = "elementa"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
-description = "Deterministic, correctly rounded elementary functions for no_std Rust."
+description = "Deterministic, correctly rounded elementary functions and exact IEEE 754 primitives."
 repository = "https://github.com/JustinGeoSci/elementa"
+documentation = "https://docs.rs/elementa"
 readme = "README.md"
 keywords = ["math", "floating-point", "deterministic", "no-std", "ieee754"]
 categories = ["mathematics", "no-std", "no-std::no-alloc"]

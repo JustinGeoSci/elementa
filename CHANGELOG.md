@@ -1,5 +1,28 @@
 # Changelog
 
+All notable changes to this crate are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.5] - 2026-12-05
+
+### Added
+
+#### Exponential and logarithmic functions
+
+- `exp2`: the base-2 exponential 2ˣ (IEEE 754 `exp2`), correctly rounded.
+- `exp10`: the base-10 exponential 10ˣ (IEEE 754 `exp10`), correctly rounded.
+- `log2`: the base-2 logarithm (IEEE 754 `log2`), correctly rounded.
+- `log10`: the base-10 logarithm (IEEE 754 `log10`), correctly rounded.
+
+#### Powers (in the `empirical` module)
+
+- `empirical::pown`: the integer power xⁿ (IEEE 754 `pown`), with an `i64` exponent.
+- `empirical::rootn`: the nth root x^(1/n) (IEEE 754 `rootn`), with an `i64` exponent.
+- `empirical::compoundn`: the compound interest function (1 + x)ⁿ (IEEE 754 `compound`), with 1 + x exact and an `i64` exponent.
+
+Each of the three is correctly rounded on every known hard case. Correct rounding is proven over the regimes each function's documentation lists under their own heading, among them every n from 3 to 1,035 for `pown`; over the rest of the domain the chance that any input is misrounded is estimated below 2⁻¹⁰⁰, which is an estimate, not a proof.
+
 ## [0.1.4] - 2026-11-29
 
 ### Changed
@@ -94,6 +117,7 @@ Functions: `frexp`, `ldexp`, `scalbn`, `logb`, `ilogb`, `next_up`,
 `round`, `roundeven`, `fmod`, `remainder`, `remquo`, `fmin`, `fmax`,
 `fminimum`, `fmaximum`, `sqrt`.
 
+[0.1.5]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.5
 [0.1.4]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.4
 [0.1.3]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.3
 [0.1.2]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.2

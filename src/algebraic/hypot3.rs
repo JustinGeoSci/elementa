@@ -287,7 +287,7 @@ const fn hypot3_fast_counted(ab: u64, bb: u64, cb: u64, k: i64) -> (Option<f64>,
 /// The exact engine for three arguments, kept out of line.
 #[cold]
 #[inline(never)]
-const fn hypot3_slow(x: f64, y: f64, z: f64) -> f64 {
+const fn hypot3_accurate(x: f64, y: f64, z: f64) -> f64 {
     hypot_engine(&[x, y, z])
 }
 
@@ -312,7 +312,7 @@ const fn hypot3_slow(x: f64, y: f64, z: f64) -> f64 {
 /// dispatch when the smallest is zero, and the two-term route with
 /// claim 8's tie handling when the smallest is so far below the largest
 /// that its square sits under the residual lattice. The exact engine stays
-/// as the slow path, for tiny inputs and for anything the fast routes
+/// as the accurate path, for tiny inputs and for anything the fast routes
 /// don't confirm.
 #[must_use]
 #[inline]
@@ -327,7 +327,7 @@ pub const fn hypot3(x: f64, y: f64, z: f64) -> f64 {
         z.to_bits() & !SIGN_MASK,
     );
     if xm >= EXP_MASK || ym >= EXP_MASK || zm >= EXP_MASK {
-        return hypot3_slow(x, y, z); // an infinity or a NaN: the engine's rules
+        return hypot3_accurate(x, y, z); // an infinity or a NaN: the engine's rules
     }
     // Sort the three magnitudes: for finite doubles the bit patterns order
     // like the values.
@@ -348,7 +348,7 @@ pub const fn hypot3(x: f64, y: f64, z: f64) -> f64 {
         cb = t;
     }
     if ab < FAST_MIN_BITS {
-        return hypot3_slow(x, y, z); // a < 2^-960, zeros included
+        return hypot3_accurate(x, y, z); // a < 2^-960, zeros included
     }
     #[allow(clippy::cast_possible_wrap)] // the field is 63..=2046
     let k = (ab >> 52) as i64 - 1023;
@@ -376,7 +376,7 @@ pub const fn hypot3(x: f64, y: f64, z: f64) -> f64 {
     };
     match r {
         Some(v) => v,
-        None => hypot3_slow(x, y, z),
+        None => hypot3_accurate(x, y, z),
     }
 }
 
@@ -425,7 +425,7 @@ pub const fn hypotn(xs: &[f64]) -> f64 {
 )]
 mod tests {
     use super::super::hypot::{EARLY_GAP, FAST_MIN_BITS, U, pow2};
-    use super::{STEPS3, Squares3, TIE_MIN, exact_sign3, hypot3_fast_counted, hypot3_slow};
+    use super::{STEPS3, Squares3, TIE_MIN, exact_sign3, hypot3_accurate, hypot3_fast_counted};
     use super::{estimate3, hypot3, hypotn, residual3, sign_of_sum3};
     use crate::arith::eft::{two_product, two_sum};
     use crate::primitives::repr::{EXP_MASK, FRAC_MASK};
@@ -536,7 +536,7 @@ mod tests {
             };
             if let Some((r, steps)) = fast3(x, y, z) {
                 checked += 1;
-                let want = hypot3_slow(x, y, z);
+                let want = hypot3_accurate(x, y, z);
                 assert_eq!(
                     r.map(f64::to_bits),
                     Some(want.to_bits()),
@@ -716,7 +716,7 @@ mod tests {
                 );
                 assert_eq!(
                     got.to_bits(),
-                    hypot3_slow(x, y, t).to_bits(),
+                    hypot3_accurate(x, y, t).to_bits(),
                     "hypot3({m}, {n}, {tb:#x}) against the engine"
                 );
             }
@@ -752,7 +752,7 @@ mod tests {
                 f64::from_bits(zb | sz),
             );
             let got = hypot3(x, y, z).to_bits();
-            let want = hypot3_slow(x, y, z).to_bits();
+            let want = hypot3_accurate(x, y, z).to_bits();
             assert_eq!(got, want, "hypot3({x:e}, {y:e}, {z:e})");
         }
     }

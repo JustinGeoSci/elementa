@@ -295,21 +295,36 @@ pub(in crate::transcendental) const fn reduced_z(m: f64, j: usize) -> Dd {
     Dd::from_sum(p - 1.0, pe)
 }
 
-/// log x for a positive finite double, as a double-double within
-/// `LOG_FAST_TOTAL` relative (see the module doc and the budgets).
+/// The shared parts of log x for a positive finite double: the exponent e
+/// of the reduction x = 2ᵉ·m, the table term −log rⱼ, and the series
+/// log1p(z) on the exact z = m·rⱼ − 1, each within the bounds the module
+/// doc derives. The two mantissa terms are returned **separately** so that
+/// every caller combines them in its own proven order of operations:
+/// [`log_kernel_dd`] adds e·ln 2 first, exactly as it did before this
+/// extraction, so `log`, `log1p`, `asinh`, and `atanh` return the same
+/// bits; `log10` instead sums the two terms and multiplies by log₁₀e,
+/// under its own budget.
 #[inline]
 #[allow(
     clippy::many_single_char_names,
     reason = "the names follow the module doc's notation"
 )]
-pub(in crate::transcendental) const fn log_kernel_dd(x: f64) -> Dd {
+pub(in crate::transcendental) const fn log_parts_dd(x: f64) -> (i32, Dd, Dd) {
     let (e, m, j) = reduce(x);
     let series = log1p_series_dd(reduced_z(m, j));
     let (th, tl) = t::NEG_LOG_R_DD[j];
+    (e, Dd { hi: th, lo: tl }, series)
+}
+
+/// log x for a positive finite double, as a double-double within
+/// `LOG_FAST_TOTAL` relative (see the module doc and the budgets).
+#[inline]
+pub(in crate::transcendental) const fn log_kernel_dd(x: f64) -> Dd {
+    let (e, nlr, series) = log_parts_dd(x);
     let ef = e as f64; // |e| ≤ 1077, exact
     // e·LN2_HI is exact; from_sum keeps the pair exact.
     let eln2 = Dd::from_sum(ef * t::LN2_HI, ef * t::LN2_LO);
-    eln2.add(Dd { hi: th, lo: tl }).add(series)
+    eln2.add(nlr).add(series)
 }
 
 /// log1p(z) for |z| ≤ 2⁻⁷ as a double-double: z − z²/2 + z³/3 in
@@ -338,18 +353,21 @@ pub(in crate::transcendental) const fn log1p_series_dd(z: Dd) -> Dd {
         .add(z4.mul_f64(tail))
 }
 
-/// log u for a positive 192-bit u, before rounding, within
-/// `LOG_ACCURATE_TOTAL` relative. u's top 53 bits choose the table entry
-/// exactly as `reduce` does for a double, so the reduced m lies in
-/// [s/2, s), s the double nearest √2, and within the interval of its entry:
-/// the same closed intervals the generator and the oracle suite bound z
-/// over.
+/// The shared parts of log u for a positive 192-bit u, before any
+/// combination: the exponent e, the 192-bit table term −log rⱼ, and the
+/// degree-26 series on z. As with [`log_parts_dd`], the two mantissa terms
+/// stay separate so each caller keeps its own order of operations;
+/// [`log_kernel_wide`] rebuilds exactly the expression it built before
+/// this extraction. u's top 53 bits choose the table entry exactly as
+/// `reduce` does for a double, so the reduced m lies in [s/2, s), s the
+/// double nearest √2, and within the interval of its entry: the same
+/// closed intervals the generator and the oracle suite bound z over.
 #[inline]
 #[allow(
     clippy::many_single_char_names,
     reason = "the names follow the module doc's notation"
 )]
-pub(in crate::transcendental) const fn log_kernel_wide(u: Wide) -> Wide {
+pub(in crate::transcendental) const fn log_parts_wide(u: Wide) -> (i32, Wide, Wide) {
     // u = M·2^exp with M in [1, 2); the 52 bits after the leading one.
     let frac = (u.limbs[0] >> 11) & FRAC_MASK;
     let top7 = (frac >> 45) as usize;
@@ -364,12 +382,19 @@ pub(in crate::transcendental) const fn log_kernel_wide(u: Wide) -> Wide {
         exp: m_exp,
     };
     let z = m.mul(Wide::from_f64(t::R[j])).sub(Wide::from_f64(1.0));
-    let series = log1p_series_wide(z);
+    (e, t::NEG_LOG_R_WIDE[j], log1p_series_wide(z))
+}
+
+/// log u for a positive 192-bit u, before rounding, within
+/// `LOG_ACCURATE_TOTAL` relative.
+#[inline]
+pub(in crate::transcendental) const fn log_kernel_wide(u: Wide) -> Wide {
+    let (e, nlr, series) = log_parts_wide(u);
     let kabs = e.unsigned_abs() as u64;
     let hi = t::LN2_WIDE_HI.mul_u64(kabs);
     let lo = t::LN2_WIDE_LO.mul_u64(kabs);
     let eln2 = if e < 0 { hi.add(lo).neg() } else { hi.add(lo) };
-    eln2.add(t::NEG_LOG_R_WIDE[j]).add(series)
+    eln2.add(nlr).add(series)
 }
 
 /// log1p(z) for |z| ≤ 2⁻⁷ in the 192-bit number: Σ (−1)^(k+1) zᵏ/k to degree

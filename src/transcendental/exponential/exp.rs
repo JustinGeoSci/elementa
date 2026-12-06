@@ -372,6 +372,20 @@ pub(in crate::transcendental) const fn exp_wide(x: f64) -> Wide {
         (hi, lo)
     };
     let r = Wide::from_f64(x).sub(hi).sub(lo);
+    let mut mant = t::EXP2_J_WIDE[j].mul(exp_series_wide(r));
+    mant.exp += m;
+    mant
+}
+
+/// Σ rⁱ/i! for i = 0..=16 by Horner's rule in the 192-bit number:
+/// `exp`'s accurate series, within the machine-checked `exp_accurate`
+/// claim on |r| ≤ 711/2¹⁸. Extracted from [`exp_wide`] without changing
+/// an operation or its order, so `exp` and everything built on it return
+/// the same bits; `exp10`'s accurate path evaluates the same series on its
+/// own reduced argument, which its rustdoc proves lands in the same
+/// interval.
+#[inline]
+pub(in crate::transcendental) const fn exp_series_wide(r: Wide) -> Wide {
     // Horner for sum_{i=0}^{16} r^i / i!.
     let mut acc = t::INV_FACT[16];
     let mut i = 16;
@@ -379,9 +393,7 @@ pub(in crate::transcendental) const fn exp_wide(x: f64) -> Wide {
         i -= 1;
         acc = acc.mul(r).add(t::INV_FACT[i]);
     }
-    let mut mant = t::EXP2_J_WIDE[j].mul(acc);
-    mant.exp += m;
-    mant
+    acc
 }
 
 // ===========================================================================

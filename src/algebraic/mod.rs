@@ -9,6 +9,7 @@ pub(crate) mod fma;
 pub(crate) mod hypot;
 pub(crate) mod hypot3;
 pub(crate) mod midpoint;
+pub(crate) mod powers;
 pub(crate) mod root;
 pub(crate) mod rsqrt;
 pub(crate) mod sqrt;

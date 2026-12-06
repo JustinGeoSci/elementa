@@ -24,12 +24,12 @@
 //! the same guarantees.
 //!
 //! One module stands apart: [`f64::empirical`] holds elementary functions,
-//! today the two-argument arctangent `atan2`, that have no route to a
-//! proof of correct rounding over the whole domain. Each is correctly
-//! rounded on every known hard case and carries an accurate path wide
-//! enough that a missed hard case is implausible; that claim is an
-//! estimate, never a proof, and such a function may change its returned
-//! bits in a patch release, only to correct a misrounding.
+//! today the two-argument arctangent `atan2`, the integer power `pown`, the
+//! compound interest function `compoundn`, and the nth root `rootn`, that
+//! have no route to a proof of correct rounding over the whole domain. Each is correctly rounded on every known hard case and carries
+//! an accurate path wide enough that a missed hard case is implausible;
+//! that claim is an estimate, never a proof, and such a function may change
+//! its returned bits in a patch release, only to correct a misrounding.
 //!
 //! # Guarantees
 //!

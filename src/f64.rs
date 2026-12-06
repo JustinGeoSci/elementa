@@ -25,6 +25,8 @@ pub use crate::transcendental::circular::atan::atan;
 pub use crate::transcendental::circular::sincos::{cos, sin, sincos};
 pub use crate::transcendental::circular::tan::tan;
 pub use crate::transcendental::exponential::exp::exp;
+pub use crate::transcendental::exponential::exp2::exp2;
+pub use crate::transcendental::exponential::exp10::exp10;
 pub use crate::transcendental::exponential::expm1::expm1;
 pub use crate::transcendental::hyperbolic::asinh::asinh;
 pub use crate::transcendental::hyperbolic::atanh::atanh;
@@ -33,6 +35,8 @@ pub use crate::transcendental::hyperbolic::sinh::sinh;
 pub use crate::transcendental::hyperbolic::tanh::tanh;
 pub use crate::transcendental::logarithmic::log::log;
 pub use crate::transcendental::logarithmic::log1p::log1p;
+pub use crate::transcendental::logarithmic::log2::log2;
+pub use crate::transcendental::logarithmic::log10::log10;
 
 /// Elementary functions without a proof of correct rounding over the whole
 /// domain.
@@ -46,5 +50,8 @@ pub use crate::transcendental::logarithmic::log1p::log1p;
 /// its name here becomes a deprecated alias until the next breaking
 /// release.
 pub mod empirical {
+    pub use crate::algebraic::powers::compoundn::compoundn;
+    pub use crate::algebraic::powers::pown::pown;
+    pub use crate::algebraic::powers::rootn::rootn;
     pub use crate::transcendental::circular::atan2::atan2;
 }

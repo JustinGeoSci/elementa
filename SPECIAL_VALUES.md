@@ -15,6 +15,12 @@ The rules every row follows:
 - One rounding mode: round to nearest, ties to even.
 - The `empirical::atan2` rows are IEEE 754-2019's case table for `atan2`
   (§9.2.1), with which C23 (N3220 F.10.1.4) agrees row for row.
+- The `empirical::pown` rows follow C23 (N3220 F.10.4.6); `pown(x, 0)` is 1
+  for every x, NaN included.
+- The `empirical::compoundn` rows follow C23 (N3220 F.10.4.2); `compoundn(x, 0)`
+  is 1 for x ≥ −1 and for every NaN, and x < −1 gives the canonical NaN for every n.
+- The `empirical::rootn` rows follow C23 (N3220 F.10.4.8); `rootn(x, 0)` is the
+  canonical NaN for every x, and x < 0 with even n gives the canonical NaN.
 
 ## `copysign`
 
@@ -597,6 +603,65 @@ The rules every row follows:
 | 390207173010335 × 2^-39 | +∞ | `0x7ff0000000000000` | IEEE 754-2019 §4.3.1 |
 | -9007199254740991 × 2^971 | -1 | `0xbff0000000000000` | N3220 F.10.3.6 |
 
+## `exp10`
+
+| Input x | Result | Result bits | Source |
+|---|---|---|---|
+| NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +0 | 1 | `0x3ff0000000000000` | N3220 F.10.3.2 |
+| -0 | 1 | `0x3ff0000000000000` | N3220 F.10.3.2 |
+| +∞ | +∞ | `0x7ff0000000000000` | N3220 F.10.3.2 |
+| -∞ | +0 | `0x0000000000000000` | N3220 F.10.3.2 |
+| 1 | 10 | `0x4024000000000000` | Handbook 12.4.1 pp. 429-430; exact |
+| 22 | 2384185791015625 × 2^22 | `0x4480f0cf064dd592` | Handbook 12.4.1 pp. 429-430; exact |
+| 23 | 2980232238769531 × 2^25 | `0x44b52d02c7e14af6` | Correctly rounded value, checked against a high-precision reference; exactly halfway and rounds to even |
+| 2711437152599295 × 2^-43 | 9007199254739873 × 2^971 | `0x7feffffffffffba1` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 5422874305198591 × 2^-44 | +∞ | `0x7ff0000000000000` | IEEE 754-2019 §4.3.1 |
+| -5692958865320787 × 2^-44 | +0 | `0x0000000000000000` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| -2846479432660393 × 2^-43 | 2^-1074 | `0x0000000000000001` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| -5687663089632115 × 2^-44 | 2^-1074 | `0x0000000000000001` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| -1421915772408029 × 2^-42 | 2^-1074 | `0x0000000000000001` | Generated threshold; correctly rounded value, checked against a high-precision reference |
+| 7823553867474189 × 2^-107 | 1 | `0x3ff0000000000000` | Handbook Table 12.4 p. 417; oracle-decided |
+| 3911776933737095 × 2^-106 | 4503599627370497 × 2^-52 | `0x3ff0000000000001` | Handbook Table 12.4 p. 417; oracle-decided |
+| -3911776933737095 × 2^-107 | 1 | `0x3ff0000000000000` | Handbook Table 12.4 p. 417; oracle-decided |
+| -7823553867474191 × 2^-108 | 9007199254740991 × 2^-53 | `0x3fefffffffffffff` | Handbook Table 12.4 p. 417; oracle-decided |
+| 9007199254740991 × 2^971 | +∞ | `0x7ff0000000000000` | IEEE 754-2019 §4.3.1 |
+| -9007199254740991 × 2^971 | +0 | `0x0000000000000000` | IEEE 754-2019 §7.5 |
+
+## `exp2`
+
+| Input x | Result | Result bits | Source |
+|---|---|---|---|
+| NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +0 | 1 | `0x3ff0000000000000` | N3220 F.10.3.4 |
+| -0 | 1 | `0x3ff0000000000000` | N3220 F.10.3.4 |
+| +∞ | +∞ | `0x7ff0000000000000` | N3220 F.10.3.4 |
+| -∞ | +0 | `0x0000000000000000` | N3220 F.10.3.4 |
+| 1 | 2 | `0x4000000000000000` | Handbook 12.4.1 pp. 429-430; exact |
+| -1074 | 2^-1074 | `0x0000000000000001` | Handbook 12.4.1 pp. 429-430; exact |
+| 1023 | 2^1023 | `0x7fe0000000000000` | Handbook 12.4.1 pp. 429-430; exact |
+| -1075 | +0 | `0x0000000000000000` | exactly halfway between 0 and 2^-1074; rounds to even |
+| -4727899999436799 × 2^-42 | 2^-1074 | `0x0000000000000001` | 2^-1075 < 2^x < 2^-1074; oracle-decided |
+| -4723501952925697 × 2^-42 | 2^-1074 | `0x0000000000000001` | 2^-1075 < 2^x < 2^-1074; oracle-decided |
+| 1024 | +∞ | `0x7ff0000000000000` | IEEE 754-2019 §4.3.1 |
+| 9007199254740991 × 2^-43 | 4503599627370141 × 2^972 | `0x7feffffffffffd3a` | Correctly rounded value, checked against a high-precision reference; the largest finite input |
+| 6497320848556797 × 2^-105 | 1 | `0x3ff0000000000000` | Handbook Table 12.4 p. 417; oracle-decided |
+| 3248660424278399 × 2^-104 | 4503599627370497 × 2^-52 | `0x3ff0000000000001` | Handbook Table 12.4 p. 417; oracle-decided |
+| -3248660424278399 × 2^-105 | 1 | `0x3ff0000000000000` | Handbook Table 12.4 p. 417; oracle-decided |
+| -6497320848556799 × 2^-106 | 9007199254740991 × 2^-53 | `0x3fefffffffffffff` | Handbook Table 12.4 p. 417; oracle-decided |
+| 2^-52 | 4503599627370497 × 2^-52 | `0x3ff0000000000001` | Correctly rounded value, checked against a high-precision reference; the tiny band's edge |
+| 9007199254740991 × 2^-105 | 4503599627370497 × 2^-52 | `0x3ff0000000000001` | Correctly rounded value, checked against a high-precision reference; the tiny band's edge |
+| -2^-52 | 9007199254740991 × 2^-53 | `0x3fefffffffffffff` | Correctly rounded value, checked against a high-precision reference; the tiny band's edge |
+| -9007199254740991 × 2^-105 | 9007199254740991 × 2^-53 | `0x3fefffffffffffff` | Correctly rounded value, checked against a high-precision reference; the tiny band's edge |
+| 9007199254740991 × 2^971 | +∞ | `0x7ff0000000000000` | IEEE 754-2019 §4.3.1 |
+| -9007199254740991 × 2^971 | +0 | `0x0000000000000000` | IEEE 754-2019 §7.5 |
+
 ## `log`
 
 | Input x | Result | Result bits | Source |
@@ -639,6 +704,52 @@ The rules every row follows:
 | 2^-53 | 2^-53 | `0x3ca0000000000000` | Correctly rounded value, checked against a high-precision reference; see the function's documentation |
 | -9007199254740991 × 2^-53 | -2585122521193469 × 2^-46 | `0xc0425e4f7b2737fa` | Correctly rounded value, checked against a high-precision reference |
 | 9007199254740991 × 2^971 | 6243314768165359 × 2^-43 | `0x40862e42fefa39ef` | Correctly rounded value, checked against a high-precision reference |
+
+## `log10`
+
+| Input x | Result | Result bits | Source |
+|---|---|---|---|
+| NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +0 | -∞ | `0xfff0000000000000` | N3220 F.10.3.12 |
+| -0 | -∞ | `0xfff0000000000000` | N3220 F.10.3.12 |
+| 1 | +0 | `0x0000000000000000` | N3220 F.10.3.12 |
+| -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| -2^-1074 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| -∞ | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +∞ | +∞ | `0x7ff0000000000000` | N3220 F.10.3.12 |
+| 10 | 1 | `0x3ff0000000000000` | Handbook 12.4.1 pp. 429-430; exact |
+| 2384185791015625 × 2^22 | 22 | `0x4036000000000000` | Handbook 12.4.1 pp. 429-430; exact |
+| 2^-1074 | -1421915772408029 × 2^-42 | `0xc07434e6420f4374` | Correctly rounded value, checked against a high-precision reference |
+| 9007199254740991 × 2^971 | 5422874305198591 × 2^-44 | `0x40734413509f79ff` | Correctly rounded value, checked against a high-precision reference |
+| 4503599627370497 × 2^-52 | 7823553867474189 × 2^-106 | `0x3c9bcb7b1526e50d` | Correctly rounded value, checked against a high-precision reference; the smallest positive result |
+| 9007199254740991 × 2^-53 | -7823553867474191 × 2^-107 | `0xbc8bcb7b1526e50f` | Correctly rounded value, checked against a high-precision reference; the smallest negative result |
+
+## `log2`
+
+| Input x | Result | Result bits | Source |
+|---|---|---|---|
+| NaN (canonical) | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +0 | -∞ | `0xfff0000000000000` | N3220 F.10.3.15 |
+| -0 | -∞ | `0xfff0000000000000` | N3220 F.10.3.15 |
+| 1 | +0 | `0x0000000000000000` | N3220 F.10.3.15 |
+| -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| -2^-1074 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| -∞ | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| +∞ | +∞ | `0x7ff0000000000000` | N3220 F.10.3.15 |
+| 2 | 1 | `0x3ff0000000000000` | Handbook 12.4.1 pp. 429-430; exact |
+| 2^-1074 | -1074 | `0xc090c80000000000` | Handbook 12.4.1 pp. 429-430; exact |
+| 2^-1022 | -1022 | `0xc08ff00000000000` | Handbook 12.4.1 pp. 429-430; exact |
+| 2^1023 | 1023 | `0x408ff80000000000` | Handbook 12.4.1 pp. 429-430; exact |
+| 9007199254740991 × 2^971 | 1024 | `0x4090000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 685265247718837 × 2^-1074 | -1126687535561751 × 2^-40 | `0xc09002dd8951f05c` | Correctly rounded value, checked against a high-precision reference; the subnormal search's deepest case; 51 identical bits |
+| 4503599627370497 × 2^-52 | 6497320848556797 × 2^-104 | `0x3cb71547652b82fd` | Correctly rounded value, checked against a high-precision reference; the smallest positive result |
+| 9007199254740991 × 2^-53 | -3248660424278399 × 2^-104 | `0xbca71547652b82fe` | Correctly rounded value, checked against a high-precision reference; the smallest negative result |
 
 ## `sinh`
 
@@ -914,3 +1025,297 @@ The rules every row follows:
 | 2^-1074 | 9007199254740991 × 2^971 | +0 | `0x0000000000000000` | Correctly rounded value, checked against a high-precision reference; the tiny-ratio rule in the function's documentation |
 | 2^-1074 | -9007199254740991 × 2^971 | 884279719003555 × 2^-48 | `0x400921fb54442d18` | Correctly rounded value, checked against a high-precision reference; the exponent-difference regimes in the function's documentation |
 | -2^-1074 | 9007199254740991 × 2^971 | -0 | `0x8000000000000000` | Correctly rounded value, checked against a high-precision reference; the tiny-ratio rule in the function's documentation |
+
+## `empirical::pown`
+
+| Input x | Input n | Result | Result bits | Source |
+|---|---|---|---|---|
+| +0 | 0 | 1 | `0x3ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| +0 | 1 | +0 | `0x0000000000000000` | N3220 F.10.4.6, p. 531 |
+| +0 | -1 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| +0 | 2 | +0 | `0x0000000000000000` | N3220 F.10.4.6, p. 531 |
+| +0 | -2 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| +0 | 3 | +0 | `0x0000000000000000` | N3220 F.10.4.6, p. 531 |
+| +0 | -3 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| +0 | 9223372036854775807 | +0 | `0x0000000000000000` | N3220 F.10.4.6, p. 531 |
+| +0 | -9223372036854775808 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| -0 | 0 | 1 | `0x3ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| -0 | 1 | -0 | `0x8000000000000000` | N3220 F.10.4.6, p. 531 |
+| -0 | -1 | -∞ | `0xfff0000000000000` | N3220 F.10.4.6, p. 531 |
+| -0 | 2 | +0 | `0x0000000000000000` | N3220 F.10.4.6, p. 531 |
+| -0 | -2 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| -0 | 3 | -0 | `0x8000000000000000` | N3220 F.10.4.6, p. 531 |
+| -0 | -3 | -∞ | `0xfff0000000000000` | N3220 F.10.4.6, p. 531 |
+| -0 | 9223372036854775807 | -0 | `0x8000000000000000` | N3220 F.10.4.6, p. 531 |
+| -0 | -9223372036854775808 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| +∞ | 0 | 1 | `0x3ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| +∞ | 1 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| +∞ | -1 | +0 | `0x0000000000000000` | N3220 F.10.4.6, p. 531 |
+| +∞ | 2 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| +∞ | -2 | +0 | `0x0000000000000000` | N3220 F.10.4.6, p. 531 |
+| +∞ | 3 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| +∞ | -3 | +0 | `0x0000000000000000` | N3220 F.10.4.6, p. 531 |
+| +∞ | 9223372036854775807 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| +∞ | -9223372036854775808 | +0 | `0x0000000000000000` | N3220 F.10.4.6, p. 531 |
+| -∞ | 0 | 1 | `0x3ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| -∞ | 1 | -∞ | `0xfff0000000000000` | N3220 F.10.4.6, p. 531 |
+| -∞ | -1 | -0 | `0x8000000000000000` | N3220 F.10.4.6, p. 531 |
+| -∞ | 2 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| -∞ | -2 | +0 | `0x0000000000000000` | N3220 F.10.4.6, p. 531 |
+| -∞ | 3 | -∞ | `0xfff0000000000000` | N3220 F.10.4.6, p. 531 |
+| -∞ | -3 | -0 | `0x8000000000000000` | N3220 F.10.4.6, p. 531 |
+| -∞ | 9223372036854775807 | -∞ | `0xfff0000000000000` | N3220 F.10.4.6, p. 531 |
+| -∞ | -9223372036854775808 | +0 | `0x0000000000000000` | N3220 F.10.4.6, p. 531 |
+| NaN (canonical) | 0 | 1 | `0x3ff0000000000000` | N3220 F.10.4.6, p. 531 |
+| NaN (canonical) | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | 2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | -2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | 3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | -3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 0 | 1 | `0x3ff0000000000000` | Library definition (see the function's documentation) |
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 0 | 1 | `0x3ff0000000000000` | Library definition (see the function's documentation) |
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 0 | 1 | `0x3ff0000000000000` | Library definition (see the function's documentation) |
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 2 | 1023 | 2^1023 | `0x7fe0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 2 | 1024 | +∞ | `0x7ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 2 | -1074 | 2^-1074 | `0x0000000000000001` | Correctly rounded value, checked against a high-precision reference |
+| 2 | -1075 | +0 | `0x0000000000000000` | Correctly rounded value, checked against a high-precision reference |
+| -2 | -1075 | -0 | `0x8000000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 2^-1 | 1074 | 2^-1074 | `0x0000000000000001` | Correctly rounded value, checked against a high-precision reference |
+| 3 | 34 | 16677181699666568 | `0x434d9fe779881944` | Correctly rounded value, checked against a high-precision reference |
+
+## `empirical::compoundn`
+
+| Input x | Input n | Result | Result bits | Source |
+|---|---|---|---|---|
+| +0 | 0 | 1 | `0x3ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| +0 | 1 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| +0 | -1 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| +0 | 2 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| +0 | -2 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| +0 | 3 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| +0 | -3 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| +0 | 9223372036854775807 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| +0 | -9223372036854775808 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| -0 | 0 | 1 | `0x3ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| -0 | 1 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| -0 | -1 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| -0 | 2 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| -0 | -2 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| -0 | 3 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| -0 | -3 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| -0 | 9223372036854775807 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| -0 | -9223372036854775808 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| -1 | 0 | 1 | `0x3ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| -1 | 1 | +0 | `0x0000000000000000` | N3220 F.10.4.2, p. 530 |
+| -1 | -1 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| -1 | 2 | +0 | `0x0000000000000000` | N3220 F.10.4.2, p. 530 |
+| -1 | -2 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| -1 | 3 | +0 | `0x0000000000000000` | N3220 F.10.4.2, p. 530 |
+| -1 | -3 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| -1 | 9223372036854775807 | +0 | `0x0000000000000000` | N3220 F.10.4.2, p. 530 |
+| -1 | -9223372036854775808 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| +∞ | 0 | 1 | `0x3ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| +∞ | 1 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| +∞ | -1 | +0 | `0x0000000000000000` | N3220 F.10.4.2, p. 530 |
+| +∞ | 2 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| +∞ | -2 | +0 | `0x0000000000000000` | N3220 F.10.4.2, p. 530 |
+| +∞ | 3 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| +∞ | -3 | +0 | `0x0000000000000000` | N3220 F.10.4.2, p. 530 |
+| +∞ | 9223372036854775807 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| +∞ | -9223372036854775808 | +0 | `0x0000000000000000` | N3220 F.10.4.2, p. 530 |
+| -∞ | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -∞ | 1 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -∞ | -1 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -∞ | 2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -∞ | -2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -∞ | 3 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -∞ | -3 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -∞ | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -∞ | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -2 | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -2 | 1 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -2 | -1 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -2 | 2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -2 | -2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -2 | 3 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -2 | -3 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -2 | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -2 | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -4503599627370497 × 2^-52 | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -4503599627370497 × 2^-52 | 1 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -4503599627370497 × 2^-52 | -1 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -4503599627370497 × 2^-52 | 2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -4503599627370497 × 2^-52 | -2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -4503599627370497 × 2^-52 | 3 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -4503599627370497 × 2^-52 | -3 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -4503599627370497 × 2^-52 | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| -4503599627370497 × 2^-52 | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.2, p. 530 |
+| NaN (canonical) | 0 | 1 | `0x3ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| NaN (canonical) | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | 2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | -2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | 3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | -3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 0 | 1 | `0x3ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 0 | 1 | `0x3ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 0 | 1 | `0x3ff0000000000000` | N3220 F.10.4.2, p. 530 |
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| 1 | 1023 | 2^1023 | `0x7fe0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 1 | 1024 | +∞ | `0x7ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| -2^-1 | 1074 | 2^-1074 | `0x0000000000000001` | Correctly rounded value, checked against a high-precision reference |
+| -2^-1 | 1075 | +0 | `0x0000000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 2 | 34 | 16677181699666568 | `0x434d9fe779881944` | Correctly rounded value, checked against a high-precision reference |
+| 9007199254740991 × 2^971 | 1 | 9007199254740991 × 2^971 | `0x7fefffffffffffff` | Correctly rounded value, checked against a high-precision reference |
+| -9007199254740991 × 2^-53 | -1 | 2^53 | `0x4340000000000000` | Correctly rounded value, checked against a high-precision reference |
+
+## `empirical::rootn`
+
+| Input x | Input n | Result | Result bits | Source |
+|---|---|---|---|---|
+| +0 | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| +0 | 1 | +0 | `0x0000000000000000` | N3220 F.10.4.8, p. 531 |
+| +0 | -1 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.8, p. 531 |
+| +0 | 2 | +0 | `0x0000000000000000` | N3220 F.10.4.8, p. 531 |
+| +0 | -2 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.8, p. 531 |
+| +0 | 3 | +0 | `0x0000000000000000` | N3220 F.10.4.8, p. 531 |
+| +0 | -3 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.8, p. 531 |
+| +0 | 9223372036854775807 | +0 | `0x0000000000000000` | N3220 F.10.4.8, p. 531 |
+| +0 | -9223372036854775808 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.8, p. 531 |
+| -0 | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -0 | 1 | -0 | `0x8000000000000000` | N3220 F.10.4.8, p. 531 |
+| -0 | -1 | -∞ | `0xfff0000000000000` | N3220 F.10.4.8, p. 531 |
+| -0 | 2 | +0 | `0x0000000000000000` | N3220 F.10.4.8, p. 531 |
+| -0 | -2 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.8, p. 531 |
+| -0 | 3 | -0 | `0x8000000000000000` | N3220 F.10.4.8, p. 531 |
+| -0 | -3 | -∞ | `0xfff0000000000000` | N3220 F.10.4.8, p. 531 |
+| -0 | 9223372036854775807 | -0 | `0x8000000000000000` | N3220 F.10.4.8, p. 531 |
+| -0 | -9223372036854775808 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.8, p. 531 |
+| +∞ | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| +∞ | 1 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.8, p. 531 |
+| +∞ | -1 | +0 | `0x0000000000000000` | N3220 F.10.4.8, p. 531 |
+| +∞ | 2 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.8, p. 531 |
+| +∞ | -2 | +0 | `0x0000000000000000` | N3220 F.10.4.8, p. 531 |
+| +∞ | 3 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.8, p. 531 |
+| +∞ | -3 | +0 | `0x0000000000000000` | N3220 F.10.4.8, p. 531 |
+| +∞ | 9223372036854775807 | +∞ | `0x7ff0000000000000` | N3220 F.10.4.8, p. 531 |
+| +∞ | -9223372036854775808 | +0 | `0x0000000000000000` | N3220 F.10.4.8, p. 531 |
+| -∞ | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -∞ | 1 | -∞ | `0xfff0000000000000` | N3220 F.10.4.8, p. 531 |
+| -∞ | -1 | -0 | `0x8000000000000000` | N3220 F.10.4.8, p. 531 |
+| -∞ | 2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -∞ | -2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -∞ | 3 | -∞ | `0xfff0000000000000` | N3220 F.10.4.8, p. 531 |
+| -∞ | -3 | -0 | `0x8000000000000000` | N3220 F.10.4.8, p. 531 |
+| -∞ | 9223372036854775807 | -∞ | `0xfff0000000000000` | N3220 F.10.4.8, p. 531 |
+| -∞ | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| NaN (canonical) | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| NaN (canonical) | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | 2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | -2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | 3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | -3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN (canonical) | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| NaN | 1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -1 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -2 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -3 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | 9223372036854775807 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| NaN | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | Library definition (see the function's documentation) |
+| -1 | 2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -1 | -2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -1 | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -1 | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -9007199254740991 × 2^971 | 2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -9007199254740991 × 2^971 | -2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -9007199254740991 × 2^971 | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -9007199254740991 × 2^971 | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -2^-1074 | 2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -2^-1074 | -2 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -2^-1074 | -9223372036854775808 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -2^-1074 | 0 | NaN (canonical) | `0x7ff8000000000000` | N3220 F.10.4.8, p. 531 |
+| -8 | 3 | -2 | `0xc000000000000000` | Correctly rounded value, checked against a high-precision reference |
+| -8 | -3 | -2^-1 | `0xbfe0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 2^-1074 | 2 | 2^-537 | `0x1e60000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 9007199254740991 × 2^971 | 2 | 9007199254740991 × 2^459 | `0x5fefffffffffffff` | Correctly rounded value, checked against a high-precision reference |
+| 1 | -9223372036854775808 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 1 | 9223372036854775807 | 1 | `0x3ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| -1 | 9223372036854775807 | -1 | `0xbff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 2 | -1 | 2^-1 | `0x3fe0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 2^-1074 | -1 | +∞ | `0x7ff0000000000000` | Correctly rounded value, checked against a high-precision reference |
+| 2 | 37 | 4588763977171453 × 2^-52 | `0x3ff04d74ded141fd` | Correctly rounded value, checked against a high-precision reference |

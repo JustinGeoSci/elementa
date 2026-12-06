@@ -41,7 +41,7 @@
 //! Most inputs take Boldo and Melquiond's emulation of the FMA by rounding
 //! to odd ([`fma_emulated`]), which returns the same correctly rounded
 //! result in a few dozen floating-point operations. The exact computation
-//! above remains as the slow path ([`fma_exact`]) for every input outside
+//! above remains as the accurate path ([`fma_exact`]) for every input outside
 //! the emulation's proven window: NaNs, infinities, subnormal factors,
 //! products near the overflow or underflow thresholds, and z near the
 //! overflow threshold. The result is unique, so both paths return
