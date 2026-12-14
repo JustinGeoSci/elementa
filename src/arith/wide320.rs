@@ -309,6 +309,61 @@ impl Wide320 {
     }
 }
 
+/// A 320-bit number from its table literal, exactly: a sign (`+` or `-`),
+/// the 80 hexadecimal digits of the 320-bit integer m (most significant
+/// first), `p`, and the decimal exponent e, for the value
+/// `(-1)^sign · m · 2^(e − 319)`, the module's own representation. Each
+/// digit fills four bits of a limb, so nothing rounds.
+///
+/// It serves the generated tables of the 320-bit log and exp kernels, whose
+/// statics it initializes at compile time, so a malformed literal fails the
+/// build rather than a call; nothing calls it at run time. A literal with a
+/// zero significand must be written with exponent 0, and any other must
+/// have its top bit set, so every table value is normalized as the
+/// arithmetic above assumes; a literal breaking either rule also fails the
+/// build.
+pub(crate) const fn w320(lit: &str) -> Wide320 {
+    let b = lit.as_bytes();
+    assert!(b.len() > 82 && (b[0] == b'+' || b[0] == b'-') && b[81] == b'p');
+    let mut limbs = [0_u64; 5];
+    let mut i = 0;
+    while i < 80 {
+        let c = b[1 + i];
+        let d = match c {
+            b'0'..=b'9' => c - b'0',
+            b'A'..=b'F' => c - b'A' + 10,
+            _ => panic!("not an upper-case hexadecimal digit"),
+        };
+        limbs[i / 16] = (limbs[i / 16] << 4) | d as u64;
+        i += 1;
+    }
+    let mut k = 82;
+    let negative = b[k] == b'-';
+    if negative {
+        k += 1;
+    }
+    let mut e: i32 = 0;
+    while k < b.len() {
+        assert!(b[k].is_ascii_digit());
+        e = e * 10 + (b[k] - b'0') as i32;
+        k += 1;
+    }
+    let w = Wide320 {
+        sign: b[0] == b'-',
+        limbs,
+        exp: if negative { -e } else { e },
+    };
+    if w.is_zero() {
+        assert!(w.exp == 0 && !w.sign, "zero is +0 with exponent 0");
+    } else {
+        assert!(
+            w.limbs[0] >> 63 == 1,
+            "a nonzero literal must be normalized"
+        );
+    }
+    w
+}
+
 // ===========================================================================
 // Limb arithmetic: all const, operating on fixed-width big-endian arrays
 // ===========================================================================
@@ -541,7 +596,7 @@ const fn top320_of640(a: [u64; 10]) -> ([u64; 5], bool) {
     reason = "320-bit significands are written as whole 64-bit limbs"
 )]
 mod tests {
-    use super::Wide320;
+    use super::{Wide320, w320};
 
     #[test]
     fn wide320_from_to_f64_round_trips_exact_doubles() {
@@ -774,5 +829,46 @@ mod tests {
             last.to_bits(),
             "the 2^-208 term survives"
         );
+    }
+
+    /// The table literal reads back exactly: doubles against `from_f64`
+    /// (including a negative value, a subnormal, and a large exponent), a
+    /// significand with every limb distinct against its limbs, and zero.
+    #[test]
+    fn wide320_literal_reads_exactly() {
+        let same =
+            |a: Wide320, b: Wide320| a.sign == b.sign && a.limbs == b.limbs && a.exp == b.exp;
+        macro_rules! lit {
+            ($head:literal, $exp:literal) => {
+                concat!($head, "0000000000000000000000000000000000000000000000000000000000000000000000000000000", "p", $exp)
+            };
+        }
+        for (text, x) in [
+            (lit!("+8", "0"), 1.0),
+            (lit!("-D", "1"), -3.25),
+            (lit!("+8", "-1022"), f64::MIN_POSITIVE),
+            (lit!("+8", "-1074"), f64::from_bits(1)),
+            (
+                lit!("+C", "1023"),
+                1.5 * f64::from_bits(0x7FE0_0000_0000_0000),
+            ),
+        ] {
+            assert!(same(w320(text), Wide320::from_f64(x)), "{text}");
+        }
+        let full = w320(
+            "-FEDCBA98765432100123456789ABCDEF8000000000000001AAAAAAAAAAAAAAAA0000000000000003p-1074",
+        );
+        assert!(full.sign && full.exp == -1074);
+        assert_eq!(
+            full.limbs,
+            [
+                0xFEDC_BA98_7654_3210,
+                0x0123_4567_89AB_CDEF,
+                0x8000_0000_0000_0001,
+                0xAAAA_AAAA_AAAA_AAAA,
+                0x0000_0000_0000_0003,
+            ]
+        );
+        assert!(w320(lit!("+0", "0")).is_zero());
     }
 }

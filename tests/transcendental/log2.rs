@@ -7,7 +7,7 @@
 //! subnormal inputs below 2^-1024 (concluded 2026-11-30), the published
 //! worst cases of Lefèvre and Muller (2003, Table 7, p. 18) and of the
 //! Handbook of Floating-Point Arithmetic (2010, Table 12.12, p. 453), and
-//! a selection of the CORE-MATH `log2.wc` hard cases (commit `48b66d27`).
+//! a selection of the CORE-MATH `log2.wc` hard cases (commit `2a0cf1c8`).
 
 use elementa::f64::log2;
 
@@ -91,7 +91,7 @@ fn log2_published_worst_cases() {
 #[test]
 fn log2_hard_cases_from_the_published_data() {
     // A selection of hard CORE-MATH log2.wc inputs from 2^-1024 up
-    // (commit 48b66d27; runs up to 55).
+    // (commit 2a0cf1c8; runs up to 55).
     for (x, want) in HARD {
         check(x, want);
     }

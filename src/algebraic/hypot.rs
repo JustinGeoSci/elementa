@@ -160,6 +160,21 @@ pub(super) const fn pow2(k: i64) -> f64 {
     f64::from_bits(((k + 1023) as u64) << 52)
 }
 
+/// 2^(−k) for −960 ≤ k ≤ 1023, as one double: a normal power of two up
+/// to k = 1022, and the subnormal 2⁻¹⁰²³ (a single bit, exactly
+/// representable) at k = 1023. Multiplying by it is exact whenever the
+/// product is normal, which claim 2 at [`hypot_fast`] shows for both
+/// scaled operands: the factor's own exponent range does not matter, only
+/// the product's.
+#[inline]
+pub(super) const fn inv_pow2(k: i64) -> f64 {
+    if k <= 1022 {
+        pow2(-k)
+    } else {
+        f64::from_bits(1 << 51) // 2^−1023
+    }
+}
+
 /// Adds the finite double t to the accumulator exactly.
 pub(super) const fn add_term(acc: &mut Exact, t: f64) {
     let bits = t.to_bits();
@@ -377,9 +392,12 @@ const fn estimate(q: &Squares) -> f64 {
         (q.s_hi, 1.0)
     };
     let mut y = 1.0 - 0.125 * t; // within −12.5%..+8.9% of 1/√t on [1, 4)
+    let half_t = 0.5 * t; // exact
     let mut i = 0;
     while i < RSQRT_STEPS {
-        y = y * (1.5 - 0.5 * t * y * y);
+        // Grouped so t/2 is formed once and y² beside it: a shorter
+        // dependency chain than left-to-right, the same step.
+        y = y * (1.5 - half_t * (y * y));
         i += 1;
     }
     let y = y * back; // ≈ 1/√s: the power-of-two factor is exact
@@ -404,10 +422,10 @@ const fn estimate(q: &Squares) -> f64 {
 ///    the correctly rounded result is a, and it is never a tie.
 /// 2. **The scaling is exact, and nothing underflows.** xs = a·2^(−k) is in
 ///    [1, 2) and ys = b·2^(−k) in [2⁻⁶⁰, 2). Multiplying by a power of two
-///    is exact while the result is normal. 2^(−k) isn't a normal double at
-///    k = 1023, so the scale is applied as two normal factors 2^(−k₁) and
-///    2^(−k₂), k₁ = ⌊k/2⌋ truncated and k₂ = k − k₁, each in [−480, 512];
-///    the intermediate a·2^(−k₁) and b·2^(−k₁) stay above 2⁻⁵⁴¹, normal.
+///    is exact whenever the product is normal, whatever the factor's own
+///    exponent: the product's significand is the operand's. So one factor,
+///    [`inv_pow2`]`(k)`, serves every k, including k = 1023, where 2⁻¹⁰²³
+///    is subnormal but exactly representable; both products are normal.
 ///    The exact squares (Dekker's product over Veltkamp's split, exact here
 ///    because the operands are below 2 and their products' error terms lie
 ///    on granules of at least 2⁻²²⁴, far above the subnormal range) give
@@ -483,11 +501,9 @@ pub(super) const fn hypot_fast_counted<const TIE_UP: bool>(
     bb: u64,
     k: i64,
 ) -> (Option<f64>, u32) {
-    let k1 = k / 2;
-    let k2 = k - k1;
-    let (s1, s2) = (pow2(-k1), pow2(-k2));
-    let xs = f64::from_bits(ab) * s1 * s2;
-    let ys = f64::from_bits(bb) * s1 * s2;
+    let scale = inv_pow2(k);
+    let xs = f64::from_bits(ab) * scale;
+    let ys = f64::from_bits(bb) * scale;
     let (x2h, x2l) = two_product(xs, xs);
     let (y2h, y2l) = two_product(ys, ys);
     let (s_hi, s_err) = two_sum(x2h, y2h);

@@ -4,7 +4,8 @@
 // equations: log2 x = e + (-log r_j + log1p z)/ln 2, from log's reduction
 // and log2 x = (log x)/ln 2 (log2 is IEEE 754-2019 Table 9.1 p. 59, and
 // N3220 7.12.6.15 with F.10.3.15, p. 528). The exact cases
-// log2(2^e) = e follow Handbook 12.4.1 (pp. 429-430).
+// log2(2^e) = e are the only rational values, by unique factorization:
+// log2 x = p/q gives x^q = 2^p, so x = 2^m.
 // Do not edit by hand.
 
 #![allow(clippy::unreadable_literal, clippy::excessive_precision)]

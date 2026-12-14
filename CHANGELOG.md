@@ -4,6 +4,34 @@ All notable changes to this crate are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.6] - 2026-12-13
+
+### Added
+
+#### Exponential and logarithmic functions, accurate near zero
+
+- `exp2m1`: 2ˣ − 1 (IEEE 754 `exp2m1`), correctly rounded.
+- `exp10m1`: 10ˣ − 1 (IEEE 754 `exp10m1`), correctly rounded.
+- `log2p1`: log₂(1 + x) (IEEE 754 `log2p1`), correctly rounded.
+- `log10p1`: log₁₀(1 + x) (IEEE 754 `log10p1`), correctly rounded.
+
+#### Hyperbolic functions
+
+- `acosh`: the inverse hyperbolic cosine (IEEE 754 `acosh`), correctly rounded.
+
+#### Powers (in the `empirical` module)
+
+- `empirical::pow`: the power xʸ (IEEE 754 `pow`).
+- `empirical::powr`: the power e^(y·ln x) (IEEE 754 `powr`), which differs from `pow` only in its special values: negative x, and inputs such as (±0, ±0) and (1, ±∞), give the canonical NaN.
+
+Both are correctly rounded on every known hard case. Correct rounding is proven over the regimes each function's documentation lists under their own heading, among them every special value, every |y| ≥ 2⁶³, y = ±1/2, and every result that is a double or exactly halfway between two; over the rest of the domain the chance that any input is misrounded is estimated below 2⁻¹⁰⁰, which is an estimate, not a proof.
+
+### Changed
+
+- `exp`, `log`, `cbrt`, `hypot`, `hypot3`, `hypotn`, and `rsqrt` evaluate faster.
+- The documentation of `exp2`, `exp10`, `log2`, and `log10` now states the irrationality argument behind their exact cases directly, instead of citing a section that doesn't contain it.
+- No returned bit of any 0.1.5 function changed.
+
 ## [0.1.5] - 2026-12-05
 
 ### Added
@@ -117,6 +145,7 @@ Functions: `frexp`, `ldexp`, `scalbn`, `logb`, `ilogb`, `next_up`,
 `round`, `roundeven`, `fmod`, `remainder`, `remquo`, `fmin`, `fmax`,
 `fminimum`, `fmaximum`, `sqrt`.
 
+[0.1.6]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.6
 [0.1.5]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.5
 [0.1.4]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.4
 [0.1.3]: https://github.com/JustinGeoSci/elementa/releases/tag/v0.1.3

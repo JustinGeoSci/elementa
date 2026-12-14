@@ -156,6 +156,23 @@ const TWO_POW_M52: f64 = f64::from_bits(0x3CB0_0000_0000_0000);
 /// 2^53, exactly.
 const TWO_POW_53: f64 = f64::from_bits(0x4340_0000_0000_0000);
 
+/// An estimate of 1/√t for t in [1, 4): the line 1 − t/8, within −12.5%
+/// and +8.9% of 1/√t there, then `RSQRT_STEPS` multiply-only Newton steps
+/// y ← y·(3/2 − t·y²/2), each squaring the relative error, to about
+/// 10^−12. Every constant is a power of two or 3/2. `rsqrt` takes its
+/// estimate from here too; for both callers an exact integer test decides
+/// the result, so this value affects only the running time.
+#[inline]
+pub(super) const fn reciprocal_root_estimate(t: f64) -> f64 {
+    let mut recip = 1.0 - 0.125 * t; // within -12.5%..+8.9% of 1/sqrt(t) on [1, 4)
+    let mut i = 0;
+    while i < RSQRT_STEPS {
+        recip = recip * (1.5 - 0.5 * t * recip * recip);
+        i += 1;
+    }
+    recip
+}
+
 /// q = ⌊√N⌋ for N = M·2^54, with 2^52 ≤ M < 2^54 (M even when at least
 /// 2^53), so 2^53 ≤ q < 2^54. Also returns how many correction steps moved
 /// q and whether the `isqrt` fallback ran, for the self-check; `sqrt` uses
@@ -171,12 +188,7 @@ const fn floor_root(mant: u64) -> (u64, u32, bool) {
     let radicand = (mant as u128) << 54;
     #[allow(clippy::cast_possible_wrap, clippy::cast_precision_loss)] // exact: mant < 2^54
     let t = (mant as i64) as f64 * TWO_POW_M52;
-    let mut recip = 1.0 - 0.125 * t; // within -12.5%..+8.9% of 1/sqrt(t) on [1, 4)
-    let mut i = 0;
-    while i < RSQRT_STEPS {
-        recip = recip * (1.5 - 0.5 * t * recip * recip);
-        i += 1;
-    }
+    let recip = reciprocal_root_estimate(t);
     let mut root = t * recip;
     root = root + 0.5 * recip * (t - root * root); // the coupled step: the error squares once more
     // A saturating conversion, then a clamp into the root's range.

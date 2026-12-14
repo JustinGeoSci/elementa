@@ -80,6 +80,7 @@
               is in 0..129, and |e| fits a u64; each bound is in the rustdoc"
 )]
 
+use super::log_pow_tables as pt;
 use super::log_tables as t;
 use crate::arith::dd::Dd;
 use crate::arith::eft::two_product;
@@ -129,9 +130,23 @@ const LOG_FAST_POLY: f64 = {
 /// same way, by the same weighted count.
 const LOG_FAST_TAIL: f64 = neg_pow2(72);
 
-/// The double-double operations. In the series, three additions each err
-/// by at most 4u²·(|a| + |b|), and |a| + |b| ≤ 1.02·|log1p(z)|; the
-/// products forming z², z³, z⁴, and z³/3 err by at most 7u² of terms below
+/// The term z⁴·tail, formed in doubles from z²'s head (see
+/// [`log1p_series_dd`]). z²'s head is z² within (1 + 8u)·u relative (the
+/// double-double square errs by 7u² and its low word is at most u of the
+/// head), so its square is z⁴ within 2.01u; the two products round once
+/// each, so the term is off by at most 4.01u of itself, the computed tail
+/// taken as given (its own error is `LOG_FAST_TAIL`). |tail| < 0.26 (the
+/// series' terms after −1/4 are below 2⁻⁹). Near 1, against
+/// |log1p(z)| ≥ |z|·(1 − 2⁻⁷): at most 4.01u·|z|³·0.26·(1 + 2⁻⁶) ≤ 2⁻⁷³·⁹
+/// for |z| ≤ 2⁻⁷. Elsewhere the term is below 2⁻²⁸·0.26 and its error below
+/// 2⁻⁸⁰·⁹⁴ absolute, against |log x| ≥ 2⁻⁸: under 2⁻⁷²·⁹⁴. Bounded by
+/// 2⁻⁷².
+const LOG_FAST_Z4: f64 = neg_pow2(72);
+
+/// The double-double operations. In the series, two additions each err
+/// by at most 4u²·(|a| + |b|), and |a| + |b| ≤ 1.02·|log1p(z)|, and the
+/// addition of the double z⁴·tail by at most 2u² of the same; the
+/// products forming z², z³, and z³/3 err by at most 7u² of terms below
 /// 2⁻⁶ of the result: under 15u². The two outer additions err by at most
 /// 4u² times the sum of their operands' magnitudes, which is at most 5
 /// times |log x| (e = 0, rⱼ ≠ 1: |−log rⱼ| + |log1p z| ≤ |log m| +
@@ -155,7 +170,7 @@ const LOG_FAST_LN2: f64 = neg_pow2(92);
 /// itself (the scaling, the halving, z) is exact. `log1p` builds on this
 /// figure, so it is exported.
 pub(in crate::transcendental) const LOG_FAST_TOTAL: f64 =
-    LOG_FAST_POLY + LOG_FAST_TAIL + LOG_FAST_DD + LOG_FAST_TABLE + LOG_FAST_LN2;
+    LOG_FAST_POLY + LOG_FAST_TAIL + LOG_FAST_Z4 + LOG_FAST_DD + LOG_FAST_TABLE + LOG_FAST_LN2;
 
 /// The fast path's stated relative bound, the ε the rounding test uses.
 const LOG_FAST_REL: f64 = neg_pow2(63);
@@ -328,7 +343,8 @@ pub(in crate::transcendental) const fn log_kernel_dd(x: f64) -> Dd {
 }
 
 /// log1p(z) for |z| ≤ 2⁻⁷ as a double-double: z − z²/2 + z³/3 in
-/// double-double, plus z⁴ times the tail −1/4 + z/5 − ⋯ − z⁶/10 in doubles.
+/// double-double, plus z⁴ times the tail −1/4 + z/5 − ⋯ − z⁶/10, both the
+/// tail and the product z⁴·tail in doubles (`LOG_FAST_Z4`).
 /// This is exactly the polynomial that the machine-checked claims
 /// `LOG_FAST_POLY_BOUND` and `LOG1P_SMALL_POLY_BOUND` are proven for.
 #[inline]
@@ -343,14 +359,16 @@ pub(in crate::transcendental) const fn log1p_series_dd(z: Dd) -> Dd {
     let tail = lo + z4h * hi;
     let z2 = z.mul(z);
     let z3 = z2.mul(z);
-    let z4 = z2.mul(z2);
     let third = Dd {
         hi: t::THIRD_HI,
         lo: t::THIRD_LO,
     };
+    // z⁴·tail is below 2⁻²⁹·⁹ in magnitude, so it is formed in doubles from
+    // z²'s head (`LOG_FAST_Z4`).
+    let z4_tail = (z2.hi * z2.hi) * tail;
     z.add(z2.scale(-0.5)) // exact scaling
         .add(z3.mul(third))
-        .add(z4.mul_f64(tail))
+        .add_f64(z4_tail)
 }
 
 /// The shared parts of log u for a positive 192-bit u, before any
@@ -410,9 +428,132 @@ pub(in crate::transcendental) const fn log1p_series_wide(z: Wide) -> Wide {
     acc.mul(z)
 }
 
+// ===========================================================================
+// The fast log for pow
+// ===========================================================================
+//
+// pow's fast path forms y·L from a double-double L ≈ ln x and passes it to
+// exp. An error ε_L relative to ln x becomes an absolute error |y·ln x|·ε_L
+// in the exponent, the same relative error in the result, and |y·ln x| <
+// 746 < 2⁹·⁵⁴ wherever the result is finite and nonzero. Giving the log a
+// quarter of pow's 2⁻⁶³ needs ε_L ≤ 2⁻⁷⁵ relative to ln x for every positive
+// finite x. `log_kernel_dd` is proven to about 2⁻⁷¹ (its tail term alone is
+// 2⁻⁷²), so pow has a kernel of its own: the same reduction and table, with
+// one more series term in double-double, so that the first term left in
+// doubles is z⁵/5 rather than z⁴/4.
+
+/// pow's fast-log polynomial truncation, relative to log x, exactly as for
+/// the fast polynomial: the claim C = `LOG_POW_FAST_POLY_BOUND` (2⁻⁸⁶ over
+/// |z| ≤ 2⁻⁷) gives the larger of (C/R)·(1 + 2⁻⁶) near 1 and 2⁸·C elsewhere.
+const LOG_POW_POLY: f64 = {
+    let near1 = pt::LOG_POW_FAST_POLY_BOUND / t::LOG_Z_RADIUS * (1.0 + neg_pow2(6));
+    let other = pt::LOG_POW_FAST_POLY_BOUND * 256.0;
+    if near1 > other { near1 } else { other }
+};
+
+/// The series past z⁴, z⁵·T(z) with T = c₅ + z·c₆ + ⋯ + z⁶·c₁₁, evaluated
+/// in doubles: T(zₕ) by Horner's rule, then w = zₕ·T, then z⁴·w in
+/// double-double.
+/// - Horner's rule: the last addition c₅ + zₕ·(…) errs by at most u = 2⁻⁵³
+///   of its value, below 0.2014 (|c₅| = 0.2 and the rest is below
+///   2⁻⁷·0.17); every earlier rounding reaches T scaled by at least
+///   |zₕ| ≤ 2⁻⁷ and is of a value below 0.17: under 0.003u in all. So T is
+///   off by under 0.205u, and |T| ≥ 0.2 − 2⁻⁷·0.17 > 0.198: under 1.04u
+///   relative.
+/// - Using zₕ for z (|z − zₕ| ≤ u·|z|) moves zₕ·T by under u relative (T's
+///   own change is under its derivative 0.17 times u·|z|, far below);
+///   the product zₕ·T rounds by under u. So w is within 3.05u of z·T.
+/// - z⁴·w as a double-double times a double errs by under 7u² relative.
+///
+/// The term is off by under 3.06u·|z⁵·T| ≤ 0.62u·|z|⁵. Near 1 (e = 0,
+/// rⱼ = 1), against |log1p(z)| ≥ |z|·(1 − 2⁻⁷): under 0.63u·|z|⁴ ≤
+/// 0.63·2⁻⁸¹ < 2⁻⁸¹·⁶. Elsewhere, against |log x| ≥ 2⁻⁸: under
+/// 0.62u·2⁻³⁵·2⁸ < 2⁻⁸⁰·⁶. Bounded by 2⁻⁸⁰. (With three double-double
+/// terms, the term left in doubles would be z⁴·(−1/4 + ⋯): under
+/// 0.77u·2⁻²⁸·2⁸ ≈ 2⁻⁷³·⁴ elsewhere, more than 2⁻⁷⁵ on its own, so four
+/// is the fewest that meets the requirement.)
+const LOG_POW_TAIL: f64 = neg_pow2(80);
+
+/// The double-double operations, as for `LOG_FAST_DD` with one more term.
+/// In the series, four additions each err by at most 4u²·(|a| + |b|), with
+/// |a| + |b| ≤ 1.02·|log1p(z)|: under 16.4u². The products forming z², z³,
+/// z⁴ and z³/3 err by at most 7u² of terms below 2⁻⁶ of the result (z⁴/4
+/// is an exact scaling): under 15u². The two outer additions err by at
+/// most 4u² times the sum of their operands' magnitudes, at most 5 times
+/// |log x|: under 40u². In all, under 72u² < 2⁻⁹⁹·⁸, bounded by 2⁻⁹⁸.
+const LOG_POW_DD: f64 = neg_pow2(98);
+
+/// The fast log for pow's relative error, relative to ln x for every
+/// positive finite x, subnormals included: the polynomial, the tail, the
+/// double-double operations, and the table and ln 2 terms of the fast
+/// kernel, which this kernel shares unchanged (`LOG_FAST_TABLE`,
+/// `LOG_FAST_LN2`). The reduction is exact.
+pub(in crate::transcendental) const LOG_POW_EPS: f64 =
+    LOG_POW_POLY + LOG_POW_TAIL + LOG_POW_DD + LOG_FAST_TABLE + LOG_FAST_LN2;
+
+/// The requirement pow's fast path places on its log: 2⁻⁷⁵ relative.
+const LOG_POW_REQUIRED: f64 = neg_pow2(75);
+#[allow(
+    dead_code,
+    reason = "evaluated at compile time for its assertion; never read (Rust 1.88's \
+              dead-code pass does not count uses inside `const _` items)"
+)]
+const LOG_POW_BUDGET_HOLDS: () = assert!(LOG_POW_EPS * SUM_SLACK <= LOG_POW_REQUIRED);
+
+/// ln x for a positive finite double, as a double-double within
+/// `LOG_POW_EPS` (under 2⁻⁷⁷·⁶) relative, for pow and powr. The reduction,
+/// the table −log rⱼ and the combination with e·ln 2 are `log_kernel_dd`'s,
+/// in the same order; only the series differs (see
+/// [`log1p_series_pow_dd`]). Its polynomial is the machine-checked claim
+/// `log_pow_fast`. x = 1 gives exactly 0: e = 0, rⱼ = 1 and z = 0.
+#[inline]
+pub(in crate::transcendental) const fn log_pow_dd(x: f64) -> Dd {
+    let (e, m, j) = reduce(x);
+    let series = log1p_series_pow_dd(reduced_z(m, j));
+    let nlr = Dd {
+        hi: t::NEG_LOG_R_DD[j].0,
+        lo: t::NEG_LOG_R_DD[j].1,
+    };
+    let ef = e as f64; // |e| ≤ 1077, exact
+    // e·LN2_HI is exact (the product LN2_LO·e is the same rounding as
+    // e·LN2_LO); from_sum keeps the pair exact.
+    let eln2 = Dd::from_sum(ef * t::LN2_HI, t::LN2_LO * ef);
+    eln2.add(nlr).add(series)
+}
+
+/// log1p(z) for |z| ≤ 2⁻⁷ as a double-double: z − z²/2 + z³/3 − z⁴/4 in
+/// double-double, plus z⁴·(zₕ·T(zₕ)) with T = c₅ + zₕc₆ + ⋯ + zₕ⁶c₁₁ in
+/// doubles by Horner's rule: the polynomial of the claim `log_pow_fast`.
+#[inline]
+const fn log1p_series_pow_dd(z: Dd) -> Dd {
+    let zh = z.hi;
+    let c = &pt::LOG_POW_TAIL;
+    let mut tail = c[6];
+    let mut i = 6;
+    while i > 0 {
+        i -= 1;
+        tail = c[i] + zh * tail;
+    }
+    let z2 = z.mul(z);
+    let z3 = z2.mul(z);
+    let z4 = z2.mul(z2);
+    let third = Dd {
+        hi: t::THIRD_HI,
+        lo: t::THIRD_LO,
+    };
+    z.add(z2.scale(-0.5)) // exact scaling
+        .add(z3.mul(third))
+        .add(z4.scale(-0.25)) // exact scaling
+        .add(z4.mul_f64(zh * tail))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{LOG_FAST_REL, log_kernel_dd, log_kernel_wide, reduce, reduced_z};
+    use super::{
+        LOG_FAST_REL, LOG_FAST_TOTAL, LOG_POW_EPS, log_kernel_dd, log_kernel_wide, log_pow_dd,
+        reduce, reduced_z,
+    };
+    use crate::arith::dd::Dd;
     use crate::arith::eft::{two_product, two_sum};
     use crate::arith::wide::Wide;
     use crate::arith::ziv::round_dd;
@@ -588,5 +729,103 @@ mod tests {
             declined * 16 < total,
             "the fast path declined {declined} of {total}"
         );
+    }
+
+    /// |L − ln x| / |ln x| for a double-double L, against the 192-bit
+    /// kernel (within 2⁻¹⁶⁷ of ln x, far below the bounds checked here).
+    fn pow_log_error(l: Dd, x: f64) -> f64 {
+        let want = log_kernel_wide(Wide::from_f64(x));
+        let got = Wide::from_f64(l.hi).add(Wide::from_f64(l.lo));
+        (got.sub(want).to_f64() / want.to_f64()).abs()
+    }
+
+    /// pow's fast log within `LOG_POW_EPS` of ln x: at the doubles next to
+    /// every table boundary, where |z| is largest (near 2⁻⁷ above m = 1, the
+    /// worst case for the terms left in doubles), in binades from the
+    /// subnormal range (through the 2⁵⁴ scaling) to the top, so that |e| is
+    /// large; on dense runs of doubles where z is near 2⁻⁷ and near −2⁻⁸
+    /// with e = 0; and next to 1. ln 1 is exactly 0.
+    #[test]
+    fn log_pow_dd_meets_its_bound() {
+        let one = log_pow_dd(1.0);
+        assert!(one.hi == 0.0 && one.lo == 0.0, "ln 1 = 0 exactly");
+        let s = f64::from_bits(0x3FF0_0000_0000_0000 | t::SQRT2_FRAC);
+        let mut worst = 0.0_f64;
+        let mut n = 0_u32;
+        let mut check = |x: f64| {
+            let r = pow_log_error(log_pow_dd(x), x);
+            assert!(r <= LOG_POW_EPS, "log_pow_dd({x:e}) off by {r:e}");
+            worst = worst.max(r);
+            n += 1;
+        };
+        for k in 0..128_u32 {
+            let step = f64::from(k) / 128.0;
+            for b in [1.0 + step, 0.5 * (1.0 + step)] {
+                if b < s / 2.0 || b >= s {
+                    continue;
+                }
+                for m in [
+                    f64::from_bits(b.to_bits() - 1),
+                    f64::from_bits(b.to_bits() + 1),
+                ] {
+                    if m < s / 2.0 || m >= s {
+                        continue;
+                    }
+                    for scale in [0, 1, -1, 700, -700, 1000] {
+                        check(m * pow2(scale));
+                    }
+                    // Subnormal: m·2⁻¹⁰³⁰, rounded to the subnormal grid.
+                    check(m * pow2(-1000) * pow2(-30));
+                }
+            }
+        }
+        for i in 0..4096_u64 {
+            check(f64::from_bits((1.0 + pow2(-7)).to_bits() - 1 - i));
+            check(f64::from_bits((1.0 - pow2(-8)).to_bits() + i));
+        }
+        for x in [
+            f64::from_bits(0x3FF0_0000_0000_0001),
+            f64::from_bits(0x3FEF_FFFF_FFFF_FFFF),
+            1.0 + pow2(-30),
+            1.0 - pow2(-20),
+            f64::MIN_POSITIVE,
+            f64::from_bits(0x000F_FFFF_FFFF_FFFF),
+            f64::from_bits(1),
+            f64::MAX,
+            s,
+            f64::from_bits(s.to_bits() - 1),
+        ] {
+            check(x);
+        }
+        assert!(n > 9000 && worst > 0.0, "inputs checked: {n}");
+    }
+
+    /// pow's fast log against `log_kernel_dd`, which combines
+    /// `log_parts_dd`'s terms in the same order: the two differ by no more
+    /// than the sum of their bounds, on a seeded sample log-uniform over the
+    /// whole domain, subnormals included.
+    #[test]
+    fn log_pow_dd_agrees_with_log_parts_dd() {
+        let mut state = 0x5EED_0000_0000_0075_u64;
+        let mut next = move || {
+            state ^= state >> 12;
+            state ^= state << 25;
+            state ^= state >> 27;
+            state.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        };
+        let bound = (LOG_POW_EPS + LOG_FAST_TOTAL) * 1.01;
+        for _ in 0..65_536 {
+            let x = f64::from_bits(1 + next() % 0x7FEF_FFFF_FFFF_FFFF);
+            if x.to_bits() == 1.0_f64.to_bits() {
+                continue;
+            }
+            let a = log_pow_dd(x);
+            let b = log_kernel_dd(x);
+            let d = ((a.hi - b.hi) + (a.lo - b.lo)).abs();
+            assert!(
+                d <= bound * b.hi.abs(),
+                "the two kernels differ by {d:e} at {x:e}"
+            );
+        }
     }
 }

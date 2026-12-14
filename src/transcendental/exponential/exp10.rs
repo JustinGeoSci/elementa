@@ -55,11 +55,14 @@
 //!   10ˣ > 1 − 2⁻⁵⁴, the midpoint below 1: the result is 1. For
 //!   −2⁻⁵⁴ < x < −`T_NEG`, 10ˣ < 1 − 2⁻⁵⁴ and 10ˣ ≥ 1 + x·ln 10 >
 //!   1 − 2.31·2⁻⁵⁴ > 1 − 3·2⁻⁵⁴, the next midpoint, so the result is
-//!   1 − 2⁻⁵³. No input here is a tie: 10ˣ is irrational for every nonzero
-//!   double (Handbook §12.4.1, pp. 429–430). The thresholds are decided by
-//!   the exact oracle, not estimated: near `T_POS` the doubles are spaced
-//!   2⁻¹⁰⁷ and the second-order term of 10ˣ moves the boundary by about
-//!   that much, so no fixed-precision path could be shown to decide them.
+//!   1 − 2⁻⁵³. No input here is a tie: every x here is a non-integer
+//!   double, p/q in lowest terms with q > 1, and 10ˣ is then irrational: a
+//!   rational r = 10ˣ would give rᵠ = 2ᵖ·5ᵖ, so by unique factorization
+//!   r = 2ᵐ·5ᵐ with mq = p, which gcd(p, q) = 1 rules out. The thresholds
+//!   are decided by the exact oracle, not estimated: near `T_POS` the
+//!   doubles are spaced 2⁻¹⁰⁷ and the second-order term of 10ˣ moves the
+//!   boundary by about that much, so no fixed-precision path could be shown
+//!   to decide them.
 //! - **Below log₁₀(2⁻¹⁰⁷⁴) by monotonicity.** For
 //!   `X_ZERO` < x < `X_MINSUB`, 2⁻¹⁰⁷⁵ < 10ˣ < 2⁻¹⁰⁷⁴: above the midpoint
 //!   between 0 and the least subnormal and below the least subnormal, so
@@ -116,7 +119,7 @@
               n is in 0..=23; each bound is in the rustdoc"
 )]
 
-use super::exp::{SUM_SLACK, exp_reduced_series, exp_series_wide, neg_pow2, pow2};
+use super::exp::{EXP_FAST_CUBE, SUM_SLACK, exp_reduced_series, exp_series_wide, neg_pow2, pow2};
 use super::exp_tables as te;
 use super::exp10_tables as t;
 use crate::arith::dd::Dd;
@@ -166,7 +169,9 @@ const EXP10_FAST_POLY: f64 = te::EXP_FAST_POLY_BOUND * ABS_TO_REL_10;
 const EXP10_FAST_TAIL: f64 = neg_pow2(78);
 
 /// The double-double operations, and the product t = r·(ln 10). The series'
-/// own operations are exp.rs's count: under 20u² relative. Forming t adds
+/// own operations are exp.rs's count: under 20u² relative (the term
+/// t³·tail, formed in doubles, is exp.rs's `EXP_FAST_CUBE`, added to the
+/// total on its own). Forming t adds
 /// one `Dd::mul` (7u² relative of t) and the pair `LN10_HI` + `LN10_LO`'s
 /// representation error (2⁻¹⁰⁶ relative of ln 10, bounded 2⁻¹⁰⁴): both act
 /// as an absolute error on the exponent t, |δt| ≤ |t|·(7u² + 2⁻¹⁰⁴) <
@@ -184,8 +189,12 @@ const EXP10_FAST_REDUCTION: f64 = neg_pow2(106);
 
 /// The fast path's mantissa 2^(j/128)·eᵗ, relative error: the sum of its
 /// terms.
-const EXP10_FAST_TOTAL: f64 =
-    EXP10_FAST_POLY + EXP10_FAST_TAIL + EXP10_FAST_DD + EXP10_FAST_TABLE + EXP10_FAST_REDUCTION;
+pub(in crate::transcendental) const EXP10_FAST_TOTAL: f64 = EXP10_FAST_POLY
+    + EXP10_FAST_TAIL
+    + EXP_FAST_CUBE
+    + EXP10_FAST_DD
+    + EXP10_FAST_TABLE
+    + EXP10_FAST_REDUCTION;
 
 /// The fast path's stated relative bound, the ε the rounding test uses.
 const EXP10_FAST_REL: f64 = neg_pow2(63);
@@ -235,7 +244,7 @@ const EXP10_ACC_TABLE: f64 = neg_pow2(191);
 const EXP10_ACC_PRODUCT: f64 = neg_pow2(191);
 
 /// The accurate path's relative error before its one rounding.
-const EXP10_ACCURATE_TOTAL: f64 =
+pub(in crate::transcendental) const EXP10_ACCURATE_TOTAL: f64 =
     EXP10_ACC_POLY + EXP10_ACC_REDUCTION + EXP10_ACC_HORNER + EXP10_ACC_TABLE + EXP10_ACC_PRODUCT;
 #[allow(
     dead_code,
@@ -358,27 +367,37 @@ const fn reduced_arg10(x: f64, kf: f64) -> Dd {
     Dd::from_sum(s2, lo)
 }
 
-/// The fast path: `Some` when the rounding test decides, else `None`.
+/// The fast reduction and the reduced exponential: (j, m, eᵗ) with eᵗ as a
+/// double-double, t = (x − k·C)·ln 10, within the mantissa terms of
+/// `EXP10_FAST_TOTAL` other than the table's. Split from [`exp10_fast`] so
+/// `exp10m1` shares it; m may be 1024 at the overflow edge, which every
+/// caller checks.
 #[inline]
 #[allow(
     clippy::many_single_char_names,
     reason = "x, k, j, m, r, t: the reduction's published notation"
 )]
-const fn exp10_fast(x: f64) -> Option<f64> {
+pub(in crate::transcendental) const fn exp10_reduced_dd(x: f64) -> (usize, i32, Dd) {
     let k = reduce_k10(x);
     let kf = k as f64;
     let j = (k & 127) as usize;
     let m = ((k - j as i64) / 128) as i32;
-    if m >= 1024 {
-        return None; // the overflow edge: let the accurate path round it
-    }
     let r = reduced_arg10(x, kf);
     // t = r·ln 10, a double-double times the double-double constant.
     let t10 = r.mul(Dd {
         hi: t::LN10_HI,
         lo: t::LN10_LO,
     });
-    let et = exp_reduced_series(t10);
+    (j, m, exp_reduced_series(t10))
+}
+
+/// The fast path: `Some` when the rounding test decides, else `None`.
+#[inline]
+const fn exp10_fast(x: f64) -> Option<f64> {
+    let (j, m, et) = exp10_reduced_dd(x);
+    if m >= 1024 {
+        return None; // the overflow edge: let the accurate path round it
+    }
     // Mantissa 2^(j/128)·eᵗ in (0.996, 2). As in exp, the Ziv test runs on
     // the mantissa, where the error term stays normal; the result is then
     // scaled by 2^m, exact for the normal results the fast path handles
@@ -399,7 +418,7 @@ const fn exp10_fast(x: f64) -> Option<f64> {
     clippy::many_single_char_names,
     reason = "x, k, j, m, r, t: the reduction's published notation"
 )]
-const fn exp10_wide(x: f64) -> Wide {
+pub(in crate::transcendental) const fn exp10_wide(x: f64) -> Wide {
     let k = reduce_k10(x);
     let j = (k & 127) as usize;
     let m = ((k - j as i64) / 128) as i32;

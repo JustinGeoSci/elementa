@@ -9,7 +9,8 @@
 //! and m = (k − j)/128. The fast path evaluates eʳ by its Taylor series to
 //! degree 6 in double-double (truncation below the machine-checked
 //! `exp_fast` claim, 3·2⁻⁷³ on the reduced range (`EXP_FAST_POLY_BOUND`);
-//! the checker's proven figure is 2⁻⁷¹·⁹⁸), multiplies by the table entry
+//! the checker's proven figure is 2⁻⁷¹·⁹⁸; the term r³·tail, below 2⁻²⁸,
+//! in plain doubles), multiplies by the table entry
 //! 2^(j/128), scales by 2ᵐ (exact for a normal result), and applies Ziv's
 //! rounding test with a rigorous relative bound. If the test is
 //! inconclusive the accurate path re-evaluates the whole reduction and the
@@ -128,11 +129,23 @@ pub(in crate::transcendental) const EXP_FAST_POLY_REL: f64 = t::EXP_FAST_POLY_BO
 /// coefficients.)
 const EXP_FAST_TAIL: f64 = neg_pow2(78);
 
-/// The double-double operations. In the series, three additions each err
-/// by at most 4u²·(|a| + |b|) ≤ 4u²·(1 + 2⁻⁸) against a result of at least
-/// 1 − 2⁻⁸; the products forming r², r³, and r³·tail err by at most 7u² of
-/// terms below 2⁻¹⁷ of the result; the table product errs by 7u². With
-/// u = 2⁻⁵³ the total is under 20u² < 2⁻¹⁰¹·⁶.
+/// The term r³·tail formed in doubles (see [`exp_reduced_series`]): rₕ²'s
+/// head is r² within (1 + 8u²)·u relative (its low word is at most u of
+/// it, and the double-double square errs by 7u²), rₕ is r within u(1 + u),
+/// and the two products round once each, so the term is off by at most
+/// 4.01u of itself. |r| ≤ R = 711/2¹⁸ gives |r³| ≤ 2⁻²⁵·⁵⁸, and the tail is
+/// below 0.1672, so the term is below 2⁻²⁸·¹⁶ and its error below 2⁻⁷⁹·¹⁵
+/// absolute, under 2⁻⁷⁹ relative to eʳ ≥ e^(−R). Exported: `exp2` and
+/// `exp10` evaluate the same series on the same interval.
+pub(in crate::transcendental) const EXP_FAST_CUBE: f64 = neg_pow2(79);
+
+/// The double-double operations. In the series, two additions each err by
+/// at most 4u²·(|a| + |b|) ≤ 4u²·(1 + 2⁻⁸) and the addition of the double
+/// r³·tail by at most 2u²·(1 + 2⁻⁸), against a result of at least
+/// 1 − 2⁻⁸; the product forming r² errs by at most 7u² of a term below
+/// 2⁻¹⁷ of the result; the table product errs by 7u². With u = 2⁻⁵³ the
+/// total is under 18u², stated as the 20u² < 2⁻¹⁰¹·⁶ the earlier form
+/// needed, which `exp2` and `exp10` restate.
 const EXP_FAST_DD: f64 = neg_pow2(101);
 
 /// The table entry 2^(j/128) as a double-double: hi is the nearest double
@@ -148,8 +161,12 @@ pub(in crate::transcendental) const EXP_FAST_REDUCTION: f64 = neg_pow2(109);
 /// The fast path's mantissa 2^(j/128)·eʳ, relative error: the sum of its
 /// terms. `expm1`'s reduced branch amplifies this figure, not the stated
 /// `EXP_FAST_REL`, so it is exported.
-pub(in crate::transcendental) const EXP_FAST_TOTAL: f64 =
-    EXP_FAST_POLY_REL + EXP_FAST_TAIL + EXP_FAST_DD + EXP_FAST_TABLE + EXP_FAST_REDUCTION;
+pub(in crate::transcendental) const EXP_FAST_TOTAL: f64 = EXP_FAST_POLY_REL
+    + EXP_FAST_TAIL
+    + EXP_FAST_CUBE
+    + EXP_FAST_DD
+    + EXP_FAST_TABLE
+    + EXP_FAST_REDUCTION;
 
 /// The fast path's stated relative bound, the ε the rounding test uses.
 /// Scaling by 2ᵐ is exact for the normal results the fast path handles, so
@@ -328,6 +345,13 @@ pub(in crate::transcendental) const fn reduced_arg(x: f64, kf: f64) -> Dd {
 }
 
 /// e^r for the reduced |r| ≤ (ln2)/256, as a double-double.
+///
+/// 1 + r + r²/2 is formed in double-double; the remaining term r³·tail is
+/// below 2⁻²⁸·¹ in magnitude, so it is formed in plain doubles from the
+/// heads, rₕ²'s head times rₕ times the tail, and added as one double
+/// (`EXP_FAST_CUBE` bounds what that costs). The two-product behind r² is
+/// still needed: r²/2 is near 2⁻¹⁸ and a rounded square would err by up to
+/// 2⁻⁷¹ absolute.
 #[inline]
 pub(in crate::transcendental) const fn exp_reduced_series(r: Dd) -> Dd {
     let rh = r.hi;
@@ -335,9 +359,9 @@ pub(in crate::transcendental) const fn exp_reduced_series(r: Dd) -> Dd {
     let tail = t::EXP_FAST[0] + rh * (t::EXP_FAST[1] + rh * (t::EXP_FAST[2] + rh * t::EXP_FAST[3]));
     let r2 = r.mul(r); // r^2 in dd
     let half_r2 = r2.scale(0.5); // exact
-    let r3 = r2.mul(r); // r^3 in dd
+    let r3_tail = (r2.hi * rh) * tail; // r^3 * tail in doubles (EXP_FAST_CUBE)
     // 1 + r + r^2/2 + r^3*tail
-    Dd::from_f64(1.0).add(r).add(half_r2).add(r3.mul_f64(tail))
+    Dd::from_f64(1.0).add(r).add(half_r2).add_f64(r3_tail)
 }
 
 /// The accurate path: the reduction and the series to degree 16 in the

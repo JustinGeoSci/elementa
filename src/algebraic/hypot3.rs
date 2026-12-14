@@ -11,9 +11,11 @@
 
 use super::hypot::{
     EARLY_GAP, FAST_MIN_BITS, RSQRT_STEPS, Step, U, add_term, hypot, hypot_engine,
-    hypot_fast_counted, pow2,
+    hypot_fast_counted, inv_pow2, pow2,
 };
+use crate::arith::dd::Dd;
 use crate::arith::eft::{two_product, two_sum};
+use crate::arith::ziv::round_dd;
 use crate::primitives::exact::Exact;
 use crate::primitives::repr::{CANONICAL_NAN, EXP_MASK, FRAC_MASK, SIGN_MASK};
 
@@ -393,8 +395,10 @@ pub const fn hypot3(x: f64, y: f64, z: f64) -> f64 {
 /// `hypot` and `hypot3` on two and three elements.
 ///
 /// Slices of two and three elements go through [`hypot`] and [`hypot3`],
-/// whose fast routes return the engine's exact bits; every other length
-/// runs the exact engine directly. A slice of one gives |x| with the
+/// whose fast routes return the engine's exact bits; longer slices first
+/// try a double-double sum of squares and root, whose result is returned
+/// only when a rigorous rounding test proves it is the correctly rounded
+/// one, and otherwise run the exact engine. A slice of one gives |x| with the
 /// engine's special-value rules, decided from bits alone.
 #[must_use]
 pub const fn hypotn(xs: &[f64]) -> f64 {
@@ -410,7 +414,165 @@ pub const fn hypotn(xs: &[f64]) -> f64 {
         }
         2 => hypot(xs[0], xs[1]),
         3 => hypot3(xs[0], xs[1], xs[2]),
-        _ => hypot_engine(xs),
+        _ => match hypotn_fast(xs) {
+            Some(r) => r,
+            None => hypot_engine(xs),
+        },
+    }
+}
+
+// ===========================================================================
+// hypotn's fast route: a double-double sum of squares, a double-double root,
+// and Ziv's rounding test
+// ===========================================================================
+
+/// An element more than this many binades below the largest is left out of
+/// the fast route's sum; [`hypotn_fast`]'s claim 3 bounds what that costs.
+const DROP_GAP: i64 = 400;
+
+/// The fast route serves slices up to this length, so that the scaled sum
+/// stays inside the double-double root's range (claim 4). It is a `u64`, and
+/// lengths are widened to `u64` to meet it, so the same test is written for
+/// every target: on a 32-bit target no slice can reach it.
+const MAX_FAST_LEN: u64 = 1 << 50;
+
+/// u², exactly: 2⁻¹⁰⁶.
+const U2: f64 = U * U;
+
+/// The ε of the rounding test for a slice of `n` elements (claim 5), formed
+/// with every rounding covered by its constants' slack.
+#[inline]
+const fn hypotn_fast_eps(n: u64) -> f64 {
+    #[allow(clippy::cast_precision_loss, reason = "n < 2^50: exact")]
+    let nf = n as f64;
+    nf * (3.0 * U2) + 65.0 * U2
+}
+
+/// The relative error bound on the double-double sum of squares, before
+/// the root (claim 3), for the self-check that measures it.
+#[cfg(test)]
+const fn hypotn_fast_sum_bound(n: u64) -> f64 {
+    #[allow(clippy::cast_precision_loss, reason = "n < 2^50: exact")]
+    let nf = n as f64;
+    nf * (4.0 * U2 * (1.0 + 1.0 / 1_099_511_627_776.0) + 2.0 * pow2(-801))
+}
+
+/// The bits of 2^(k − `DROP_GAP`), or of the largest double below every
+/// nonzero magnitude when that power is below 2⁻¹⁰⁷⁴: an element is kept
+/// when its magnitude's bits are at least these.
+#[inline]
+const fn drop_floor(k: i64) -> u64 {
+    let e = k - DROP_GAP;
+    #[allow(clippy::cast_sign_loss, reason = "each shift is checked nonnegative")]
+    if e >= -1022 {
+        ((e + 1023) as u64) << 52
+    } else if e >= -1074 {
+        1 << (e + 1074) as u64
+    } else {
+        0
+    }
+}
+
+/// The double-double sum of the kept elements' squares, each scaled by
+/// 2^(−k), for a finite slice whose largest magnitude is in [2^k, 2^(k+1))
+/// with k ≥ −960 (claims 2 and 3 at [`hypotn_fast`]).
+#[inline]
+#[allow(
+    clippy::many_single_char_names,
+    reason = "k, i, m, x, p, e: the exponent, the index, the magnitude, the scaled element and its exact square"
+)]
+const fn scaled_sum(xs: &[f64], k: i64) -> Dd {
+    let scale = inv_pow2(k);
+    let floor = drop_floor(k);
+    let mut acc = Dd { hi: 0.0, lo: 0.0 };
+    let mut i = 0;
+    while i < xs.len() {
+        let m = xs[i].to_bits() & !SIGN_MASK;
+        if m >= floor && m != 0 {
+            let x = f64::from_bits(m) * scale; // exact (claim 2)
+            let (p, e) = two_product(x, x);
+            acc = acc.add(Dd { hi: p, lo: e });
+        }
+        i += 1;
+    }
+    acc
+}
+
+/// The correctly rounded √(Σxᵢ²) of a slice of four or more elements, or
+/// `None` when the route doesn't apply or its rounding test can't decide;
+/// the caller then runs the exact engine, which returns the same bits
+/// wherever both apply (the correctly rounded result is unique).
+///
+/// # The argument
+///
+/// Write u = 2⁻⁵³, n for the slice's length, and a for its largest
+/// magnitude, in [2^k, 2^(k+1)).
+///
+/// 1. **Where it applies.** Every element is finite (an infinity or a NaN
+///    goes to the engine, which applies the special-value rules), n is at
+///    most 2⁵⁰, and a ≥ 2⁻⁹⁶⁰ (so k ≥ −960; smaller slices, zeros
+///    included, go to the engine).
+/// 2. **The scaling and the squares are exact.** Each kept element x
+///    (|x| ≥ 2^(k − 400)) is scaled by 2^(−k) ([`inv_pow2`]): the product
+///    lies in [2⁻⁴⁰⁰, 2), normal, so it is exact. Its square is formed
+///    exactly by `two_product` (the operand is below 2⁹⁹⁵ and the square at
+///    least 2⁻⁸⁰⁰, above 2⁻⁹⁶⁹), as a normalized pair (p, e), |e| ≤ ½ulp(p).
+///    Write S for the sum of all the scaled squares; S ≥ 1, since a's
+///    scaled square is.
+/// 3. **The sum is within n·(4u²·(1 + 2⁻⁴⁰) + 2⁻⁸⁰⁰) of S, relative.**
+///    Each double-double addition of a square errs by at most
+///    4u²·(|acc| + |square|) (`Dd::add`), and both are positive and at most
+///    the partial sum, itself at most S·(1 + 2⁻⁹⁰), so each addition errs by
+///    at most 4u²·(1 + 2⁻⁹⁰)·S and at most n of them run. Each left-out
+///    element has a scaled square below 2⁻⁸⁰⁰, so together they are below
+///    n·2⁻⁸⁰⁰ ≤ n·2⁻⁸⁰⁰·S.
+/// 4. **The root is within 64u² of the root of the computed sum.** The
+///    computed sum Ŝ has a head of at least 1 (the largest square alone is,
+///    and every term is positive) and below 4n·(1 + 2⁻⁹⁰) ≤ 2⁵³, inside
+///    `Dd::square_root`'s range [1, 2⁵⁷], whose stated bound is 64u².
+///    With Ŝ = S·(1 + δ), √Ŝ = √S·(1 + δ)^(1/2) and |(1 + δ)^(1/2) − 1| ≤
+///    |δ|/2·(1 + |δ|), so the root is within
+///    n·(2u² + 2⁻⁸⁰¹)·(1 + 2⁻³⁹) + 64u²·(1 + 2⁻⁴⁰) of √S, relative.
+/// 5. **The rounding test's ε covers it.** ε = fl(fl(n·3u²) + 65u²): n is
+///    exact as a double, 3u² and 65u² are exact, and the two roundings lower
+///    the sum by at most a factor (1 − u)², while 3u²·(1 − u)² exceeds
+///    (2u² + 2⁻⁸⁰¹)·(1 + 2⁻³⁹) and 65u²·(1 − u)² exceeds 64u²·(1 + 2⁻⁴⁰).
+///    So Ziv's test (`round_dd`) returns a result only when it is the
+///    correctly rounded √S, and an exact tie, which no interval around it
+///    can avoid straddling, always goes to the engine.
+/// 6. **The final scaling overflows exactly when the true result does.**
+///    The rounded root r is in [1, 2√n), and r·2^k with k ≤ 1023 is exact
+///    unless r ≥ 2 at k = 1023, where it becomes +∞, exactly when the true
+///    result reaches IEEE 754-2019's overflow threshold (§4.3.1, p. 27), as
+///    claim 6 at `hypot`'s fast route argues. k ≥ −960 keeps every result
+///    normal.
+#[inline]
+const fn hypotn_fast(xs: &[f64]) -> Option<f64> {
+    let n = xs.len();
+    if n as u64 > MAX_FAST_LEN {
+        return None;
+    }
+    let mut top = 0_u64;
+    let mut i = 0;
+    while i < n {
+        let m = xs[i].to_bits() & !SIGN_MASK;
+        if m >= EXP_MASK {
+            return None; // an infinity or a NaN: the engine's rules
+        }
+        if m > top {
+            top = m;
+        }
+        i += 1;
+    }
+    if top < FAST_MIN_BITS {
+        return None; // the largest magnitude is below 2^-960, zeros included
+    }
+    #[allow(clippy::cast_possible_wrap, reason = "the field is 63..=2046")]
+    let k = (top >> 52) as i64 - 1023;
+    let acc = scaled_sum(xs, k);
+    match round_dd(acc.square_root(), hypotn_fast_eps(n as u64)) {
+        Some(r) => Some(r * pow2(k)),
+        None => None,
     }
 }
 
@@ -426,8 +588,11 @@ pub const fn hypotn(xs: &[f64]) -> f64 {
 mod tests {
     use super::super::hypot::{EARLY_GAP, FAST_MIN_BITS, U, pow2};
     use super::{STEPS3, Squares3, TIE_MIN, exact_sign3, hypot3_accurate, hypot3_fast_counted};
+    use super::{U2, hypotn_fast, hypotn_fast_eps, hypotn_fast_sum_bound, scaled_sum};
     use super::{estimate3, hypot3, hypotn, residual3, sign_of_sum3};
+    use crate::algebraic::hypot::hypot_engine;
     use crate::arith::eft::{two_product, two_sum};
+    use crate::primitives::exact::Exact;
     use crate::primitives::repr::{EXP_MASK, FRAC_MASK};
 
     /// A fixed `SplitMix64` stream.
@@ -788,6 +953,129 @@ mod tests {
                 super::hypot_engine(xs).to_bits(),
                 "hypotn at length {len}"
             );
+        }
+    }
+
+    /// A seeded vector of one of the fast route's input shapes.
+    fn shaped_vector(next: &mut impl FnMut() -> u64, shape: u64, len: usize) -> [f64; 64] {
+        let frac = |u: u64| u & FRAC_MASK;
+        let mut out = [0.0; 64];
+        for (i, slot) in out.iter_mut().enumerate().take(len) {
+            *slot = {
+                let u = next();
+                let sign = u & 1 << 63;
+                let bits = match shape {
+                    // parcel-scale: magnitudes up to about 1000
+                    0 => (1013 + (u >> 52) % 10) << 52 | frac(u),
+                    // a wide exponent spread
+                    1 => (523 + (u >> 52) % 1000) << 52 | frac(u),
+                    // one dominant element, the rest about 2^-450 of it
+                    2 if i == 0 => 1023 << 52 | frac(u),
+                    2 => (573 + (u >> 52) % 4) << 52 | frac(u),
+                    // zeros mixed in
+                    3 if u.is_multiple_of(3) => 0,
+                    3 => (1000 + (u >> 52) % 40) << 52 | frac(u),
+                    // near the top of the range: k = 1023, overflow possible
+                    4 => (2040 + (u >> 52) % 7) << 52 | frac(u),
+                    // near the bottom: the largest just above 2^-960
+                    5 => (63 + (u >> 52) % 3) << 52 | frac(u),
+                    // subnormal elements under a normal largest one
+                    6 if i == 0 => (70 + (u >> 52) % 3) << 52 | frac(u),
+                    _ => frac(u) | 1,
+                };
+                f64::from_bits(sign | bits)
+            };
+        }
+        out
+    }
+
+    /// The fast route agrees with the exact engine bit for bit on seeded
+    /// vectors of lengths 4 to 64 in every shape, `hypotn` returns the
+    /// engine's bits, and on parcel-scale vectors the route decides almost
+    /// every input.
+    #[test]
+    fn hypotn_fast_route_agrees_with_the_engine() {
+        let mut next = draws(0x4859_504E_0001);
+        let (mut parcel_total, mut parcel_engine) = (0_u32, 0_u32);
+        for shape in 0..7 {
+            for len in 4..=64 {
+                for _ in 0..40 {
+                    let buf = shaped_vector(&mut next, shape, len);
+                    let xs = &buf[..len];
+                    let want = hypot_engine(xs).to_bits();
+                    assert_eq!(hypotn(xs).to_bits(), want, "shape {shape} len {len}");
+                    match hypotn_fast(xs) {
+                        Some(r) => assert_eq!(r.to_bits(), want, "shape {shape} len {len}"),
+                        None if shape == 0 => parcel_engine += 1,
+                        None => {}
+                    }
+                    if shape == 0 {
+                        parcel_total += 1;
+                    }
+                }
+            }
+        }
+        assert!(
+            parcel_engine * 100 <= parcel_total,
+            "{parcel_engine} of {parcel_total}"
+        );
+    }
+
+    /// Exact ties go to the engine: a Pythagorean quadruple with zeros
+    /// appended lands exactly on a midpoint, which the route can't decide.
+    #[test]
+    fn hypotn_fast_route_leaves_ties_to_the_engine() {
+        let mut next = draws(0x4859_504E_0002);
+        let mut found = 0;
+        while found < 200 {
+            let Some((a, b, c, _)) = quadruple(&mut next) else {
+                continue;
+            };
+            let xs = [a, b, c, 0.0, -0.0];
+            assert!(hypotn_fast(&xs).is_none());
+            assert_eq!(hypotn(&xs).to_bits(), hypot3(a, b, c).to_bits());
+            found += 1;
+        }
+    }
+
+    /// Claim 3, measured: the double-double sum is within its stated bound
+    /// of the exact sum of squares, every left-out element included, on
+    /// seeded vectors of lengths 4 to 64. Claim 5's ε covers claims 3 and 4.
+    #[test]
+    fn hypotn_fast_sum_meets_its_bound() {
+        let mut next = draws(0x4859_504E_0003);
+        for shape in [0_u64, 1, 2, 3] {
+            for len in 4..=64 {
+                for _ in 0..20 {
+                    let buf = shaped_vector(&mut next, shape, len);
+                    let xs = &buf[..len];
+                    let top = xs
+                        .iter()
+                        .map(|x| x.to_bits() & !(1 << 63))
+                        .max()
+                        .expect("nonempty");
+                    let k = i64::try_from(top >> 52).expect("field") - 1023;
+                    let acc = scaled_sum(xs, k);
+                    // exact S − Ŝ·4^k, every element included
+                    let mut diff = Exact::zero();
+                    for &x in xs {
+                        diff.add_product(x, x, false);
+                    }
+                    diff.add_product(acc.hi, pow2(2 * k), true);
+                    diff.add_product(acc.lo, pow2(2 * k), true);
+                    if let Some(e) = diff.exponent() {
+                        // |diff| < 2^(e + 1) must be within the bound of S >= 4^k
+                        let limit = hypotn_fast_sum_bound(len as u64) * pow2(2 * k);
+                        assert!(pow2(e + 1) <= limit, "shape {shape} len {len}");
+                    }
+                }
+            }
+        }
+        for n in [4_u64, 64, 1 << 20, 1 << 50] {
+            #[allow(clippy::cast_precision_loss, reason = "n <= 2^50: exact")]
+            let need =
+                hypotn_fast_sum_bound(n) / 2.0 * (1.0 + pow2(-39)) + 64.0 * U2 * (1.0 + pow2(-40));
+            assert!(hypotn_fast_eps(n) >= need, "n = {n}");
         }
     }
 }

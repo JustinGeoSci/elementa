@@ -269,6 +269,16 @@ pub(in crate::transcendental) const fn expm1_fast_dd(x: f64) -> Option<Dd> {
     if x <= -SMALL || x >= SMALL {
         return expm1_reduced_dd(x);
     }
+    Some(expm1_small_dd(x))
+}
+
+/// The small branch's series for |x| ≤ 2⁻⁹, within `SMALL_TOTAL` relative:
+/// x + x²/2 + x³·(1/6 + x/24 + x²/120 + x³/720), the leading two terms in
+/// double-double. Shared with `exp2m1` and `exp10m1`, which call it on the
+/// high part of their t0 = x·ln B down to |t0| ≈ 2⁻⁹⁶¹ (their files
+/// re-derive the underflow terms below `expm1`'s own range).
+#[inline]
+pub(in crate::transcendental) const fn expm1_small_dd(x: f64) -> Dd {
     // |x| < 2^-9: x + x^2/2 + x^3*(1/6 + x/24 + x^2/120 + x^3/720).
     let tail = t::EXP_FAST[0] + x * (t::EXP_FAST[1] + x * (t::EXP_FAST[2] + x * t::EXP_FAST[3]));
     let (sq, sq_e) = crate::arith::eft::two_product(x, x);
@@ -277,7 +287,7 @@ pub(in crate::transcendental) const fn expm1_fast_dd(x: f64) -> Option<Dd> {
         lo: 0.5 * sq_e,
     }; // exact: scaling by 1/2
     let cube = x * x * x;
-    Some(Dd::from_f64(x).add(half_sq).add_f64(cube * tail))
+    Dd::from_f64(x).add(half_sq).add_f64(cube * tail)
 }
 
 /// The fast kernel for |x| ≥ 2⁻⁹, through the shared `exp` reduction.
@@ -296,9 +306,20 @@ const fn expm1_reduced_dd(x: f64) -> Option<Dd> {
     }
     let r = exp::reduced_arg(x, kf);
     let er = exp::exp_reduced_series(r);
+    Some(scaled_minus_one(j, m, er))
+}
+
+/// 2ᵐ·2^(j/128)·eʳ − 1 in double-double, from the reduced exponential eʳ:
+/// the table product, the exact scaling by 2ᵐ, and the subtraction of 1,
+/// whose cancellation the callers' budgets carry (`REDUCED_SUB` and the
+/// amplification). Shared with `exp2m1` and `exp10m1` (their eᵗ comes
+/// from `exp2`'s or `exp10`'s reduction). Requires m ≤ 1023, so 2ᵐ is a
+/// normal power of two and the product stays finite.
+#[inline]
+pub(in crate::transcendental) const fn scaled_minus_one(j: usize, m: i32, er: Dd) -> Dd {
     let (th, tl) = t::EXP2_J_DD[j];
     let mant = Dd { hi: th, lo: tl }.mul(er).scale(exp::pow2(m));
-    Some(mant.add_f64(-1.0))
+    mant.add_f64(-1.0)
 }
 
 /// The accurate path: the 192-bit value, rounded once.
@@ -317,16 +338,33 @@ pub(in crate::transcendental) const fn expm1_wide(x: f64) -> Wide {
     // costs at most AMP_ACC (ACC_SUB_TOTAL).
     let abs = x.to_bits() & 0x7FFF_FFFF_FFFF_FFFF;
     if abs < CROSSOVER {
-        let r = Wide::from_f64(x);
-        let mut acc = t::INV_FACT[22];
-        let mut i = 22;
-        while i > 1 {
-            i -= 1;
-            acc = acc.mul(r).add(t::INV_FACT[i]);
-        }
-        return acc.mul(r);
+        return expm1_series_wide(Wide::from_f64(x));
     }
-    exp::exp_wide(x).sub(Wide::from_f64(1.0))
+    minus_one_wide(exp::exp_wide(x))
+}
+
+/// The direct series eʳ − 1 = Σ_{i≥1} rⁱ/i! to degree 22 in the 192-bit
+/// number, for |r| < 2⁻⁵: within `ACC_DIRECT_TOTAL` relative of the exact
+/// eʳ − 1 at the given r (the claim and Horner's count hold for any r on
+/// the interval, not only a double). Shared with `exp2m1` and `exp10m1`,
+/// whose r is t = x·ln B at 192 bits.
+#[inline]
+pub(in crate::transcendental) const fn expm1_series_wide(r: Wide) -> Wide {
+    let mut acc = t::INV_FACT[22];
+    let mut i = 22;
+    while i > 1 {
+        i -= 1;
+        acc = acc.mul(r).add(t::INV_FACT[i]);
+    }
+    acc.mul(r)
+}
+
+/// w − 1 in the 192-bit number: one subtraction, truncating by at most
+/// 2⁻¹⁹¹ of the result. The cancellation where w is near 1 is the callers'
+/// amplification factor. Shared with `exp2m1` and `exp10m1`.
+#[inline]
+pub(in crate::transcendental) const fn minus_one_wide(w: Wide) -> Wide {
+    w.sub(Wide::from_f64(1.0))
 }
 
 // ===========================================================================

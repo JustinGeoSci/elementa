@@ -98,7 +98,7 @@
 //! 2^−(54 + 72 + 1), inside the target. Lefèvre and Muller (2003, Table 13
 //! and p. 17) and the Handbook of Floating-Point Arithmetic (Muller et al.,
 //! 2010, Table 12.16, p. 457) are second sources and agree. CORE-MATH's
-//! `atan.wc` worst-case data file (commit `48b66d27`) supplies further
+//! `atan.wc` worst-case data file (commit `c6eebd91`) supplies further
 //! named test cases; it is not the completeness source. Every input
 //! outside the searched range is closed by the analytic regimes:
 //!

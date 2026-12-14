@@ -4,7 +4,8 @@
 // equations: log10 x = e log10(2) + log10(e) (-log r_j + log1p z), from
 // log's reduction and log10 x = (log x)/ln 10 (log10 is IEEE 754-2019
 // Table 9.1 p. 59, and N3220 7.12.6.12 with F.10.3.12, p. 528). The
-// exact cases log10(10^k) = k follow Handbook 12.4.1 (pp. 429-430).
+// exact cases log10(10^k) = k are the only rational values, by unique
+// factorization: log10 x = p/q gives x^q = 2^p 5^p, so x = 10^m.
 // Do not edit by hand.
 
 #![allow(clippy::unreadable_literal, clippy::excessive_precision)]

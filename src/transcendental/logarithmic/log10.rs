@@ -41,8 +41,11 @@
 //! from every breakpoint and the single rounding is correct. There are no
 //! gaps: results are never subnormal (the smallest nonzero |log₁₀ x| is
 //! about 2⁻⁵⁴·log₁₀e·2, at the doubles next to 1), and the only exact
-//! cases are x = 10ᵏ for k = 0..=22 (Handbook §12.4.1, pp. 429–430),
-//! intercepted below for speed, not correctness: k is a double, not a
+//! cases are x = 10ᵏ for k = 0..=22: log₁₀ x = p/q would give xᵠ = 2ᵖ·5ᵖ,
+//! so by unique factorization x = 10ᵐ with mq = p, and 10ᵐ is a double
+//! only for 0 ≤ m ≤ 22 (5ᵐ needs at most 53 bits, and a negative power of
+//! ten is not dyadic). They are intercepted below for speed, not
+//! correctness: k is a double, not a
 //! breakpoint, so the accurate path would round to it anyway.
 //!
 //! # Special values
@@ -97,6 +100,11 @@ const L10_FAST_POLY: f64 = {
 /// on its worst branch; the factor 4 gives 2⁻⁷¹·².
 const L10_FAST_TAIL: f64 = neg_pow2(71);
 
+/// The series' term z⁴·tail, formed in doubles: log.rs's `LOG_FAST_Z4`
+/// derives under 2⁻⁷²·⁹⁴ relative to log x on its worst branch; the factor
+/// 4 gives 2⁻⁷⁰·⁹⁴.
+const L10_FAST_Z4: f64 = neg_pow2(70);
+
 /// The double-double operations: the series' own (under 15u², log.rs), the
 /// sum s = (−log rⱼ) + series (4u² of operands at most 3|s|), the product
 /// log₁₀e·s (7u² of the result), and the outer addition (4u² of operands
@@ -119,7 +127,7 @@ const L10_FAST_CONSTANTS: f64 = neg_pow2(92);
 
 /// The fast path's relative error: the sum of its terms.
 const L10_FAST_TOTAL: f64 =
-    L10_FAST_POLY + L10_FAST_TAIL + L10_FAST_DD + L10_FAST_TABLE + L10_FAST_CONSTANTS;
+    L10_FAST_POLY + L10_FAST_TAIL + L10_FAST_Z4 + L10_FAST_DD + L10_FAST_TABLE + L10_FAST_CONSTANTS;
 
 /// The fast path's stated relative bound, the ε the rounding test uses.
 const L10_FAST_REL: f64 = neg_pow2(63);
@@ -166,7 +174,8 @@ const L10_ACC_TABLE: f64 = neg_pow2(181);
 const L10_ACC_CONSTANTS: f64 = neg_pow2(185);
 
 /// The accurate path's relative error before its one rounding.
-const L10_ACCURATE_TOTAL: f64 = L10_ACC_SERIES + L10_ACC_HORNER + L10_ACC_TABLE + L10_ACC_CONSTANTS;
+pub(in crate::transcendental) const L10_ACCURATE_TOTAL: f64 =
+    L10_ACC_SERIES + L10_ACC_HORNER + L10_ACC_TABLE + L10_ACC_CONSTANTS;
 #[allow(
     dead_code,
     reason = "evaluated at compile time for its assertion; never read (Rust 1.88's \

@@ -45,7 +45,7 @@ pub(crate) const LN10_WIDE: Wide = Wide {
 };
 
 /// The 23 exact powers 10^k, k = 0..=22 (10^22 = 2^22 * 5^22 and 5^22
-/// has 51 bits, so each is a double; Handbook 12.4.1, pp. 429-430).
+/// has 51 bits, so each is a double).
 pub(crate) static TEN_POW: [f64; 23] = [
     f64::from_bits(0x3FF0000000000000),
     f64::from_bits(0x4024000000000000),

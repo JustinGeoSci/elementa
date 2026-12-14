@@ -49,9 +49,10 @@
 //!
 //! There are no other gaps. Results are never subnormal: the smallest
 //! nonzero |log₂ x| is about 2⁻⁵³/ln 2, at the doubles next to 1. The only
-//! exact cases are the powers of two, log₂ 2ᵉ = e (Handbook of
-//! Floating-Point Arithmetic, 2010, §12.4.1, pp. 429–430), subnormal
-//! powers included; they are intercepted below for speed and clarity, not
+//! exact cases are the powers of two, log₂ 2ᵉ = e, subnormal powers
+//! included: a double is x = a·2ᵉ with a odd, and log₂ x = p/q would give
+//! aᵠ·2^(eq) = 2ᵖ, so a = 1 by unique factorization, and every other log₂ x
+//! is irrational. They are intercepted below for speed and clarity, not
 //! correctness: e is a double, not a breakpoint.
 //!
 //! # Special values
@@ -104,6 +105,11 @@ const L2_FAST_POLY: f64 = {
 /// on its worst branch; the factor 4 gives 2⁻⁷¹·².
 const L2_FAST_TAIL: f64 = neg_pow2(71);
 
+/// The series' term z⁴·tail, formed in doubles: log.rs's `LOG_FAST_Z4`
+/// derives under 2⁻⁷²·⁹⁴ relative to log x on its worst branch; the factor
+/// 4 gives 2⁻⁷⁰·⁹⁴.
+const L2_FAST_Z4: f64 = neg_pow2(70);
+
 /// The double-double operations: the series' own (under 15u², log.rs), the
 /// sum s = (−log rⱼ) + series (4u² of operands at most 3|s|), the product
 /// (1/ln 2)·s (7u² of the result), and the outer addition e + product (4u²
@@ -123,7 +129,7 @@ const L2_FAST_CONSTANTS: f64 = neg_pow2(100);
 
 /// The fast path's relative error: the sum of its terms.
 const L2_FAST_TOTAL: f64 =
-    L2_FAST_POLY + L2_FAST_TAIL + L2_FAST_DD + L2_FAST_TABLE + L2_FAST_CONSTANTS;
+    L2_FAST_POLY + L2_FAST_TAIL + L2_FAST_Z4 + L2_FAST_DD + L2_FAST_TABLE + L2_FAST_CONSTANTS;
 
 /// The fast path's stated relative bound, the ε the rounding test uses.
 const L2_FAST_REL: f64 = neg_pow2(63);
@@ -168,7 +174,8 @@ const L2_ACC_TABLE: f64 = neg_pow2(181);
 const L2_ACC_CONSTANTS: f64 = neg_pow2(185);
 
 /// The accurate path's relative error before its one rounding.
-const L2_ACCURATE_TOTAL: f64 = L2_ACC_SERIES + L2_ACC_HORNER + L2_ACC_TABLE + L2_ACC_CONSTANTS;
+pub(in crate::transcendental) const L2_ACCURATE_TOTAL: f64 =
+    L2_ACC_SERIES + L2_ACC_HORNER + L2_ACC_TABLE + L2_ACC_CONSTANTS;
 #[allow(
     dead_code,
     reason = "evaluated at compile time for its assertion; never read (Rust 1.88's \

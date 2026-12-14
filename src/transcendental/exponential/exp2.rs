@@ -64,10 +64,12 @@
 //!   is 1 again. For −2⁻⁵² < x < −`T_NEG`, 2ˣ < 1 − 2⁻⁵⁴ and 2ˣ ≥ 1 + x·ln 2 >
 //!   1 − 2.78·2⁻⁵⁴ > 1 − 3·2⁻⁵⁴, the next midpoint, so the result is
 //!   1 − 2⁻⁵³. No input here is a tie: 2ˣ is irrational for every
-//!   non-integer double (Handbook §12.4.1, pp. 429–430). The thresholds
-//!   are decided by the exact oracle: the doubles near each are spaced
-//!   finer than the second-order term of 2ˣ, so nothing would bound the
-//!   distance to the midpoint at the double nearest it.
+//!   non-integer double. Such an x is p/q in lowest terms with q > 1; a
+//!   rational r = 2ˣ would give rᵠ = 2ᵖ, so by unique factorization r would
+//!   be a power of two 2ᵐ with mq = p, which gcd(p, q) = 1 rules out.
+//!   The thresholds are decided by the exact oracle: the doubles near each
+//!   are spaced finer than the second-order term of 2ˣ, so nothing would
+//!   bound the distance to the midpoint at the double nearest it.
 //! - **Below −1074.** x ≤ −1075 gives +0: 2ˣ ≤ 2⁻¹⁰⁷⁵, half the least
 //!   subnormal, and x = −1075 is the one tie, 2⁻¹⁰⁷⁵ exactly, rounded to
 //!   the even neighbor +0. For −1075 < x < −1074, 2⁻¹⁰⁷⁵ < 2ˣ < 2⁻¹⁰⁷⁴: above
@@ -117,7 +119,7 @@
               bound is in the rustdoc"
 )]
 
-use super::exp::{SUM_SLACK, exp_reduced_series, exp_series_wide, neg_pow2, pow2};
+use super::exp::{EXP_FAST_CUBE, SUM_SLACK, exp_reduced_series, exp_series_wide, neg_pow2, pow2};
 use super::exp_tables as te;
 use super::exp2_tables as t;
 use crate::arith::dd::Dd;
@@ -170,7 +172,9 @@ const EXP2_FAST_POLY: f64 = te::EXP_FAST_POLY_BOUND * ABS_TO_REL_2;
 const EXP2_FAST_TAIL: f64 = neg_pow2(78);
 
 /// The double-double operations, and the product t = r·(ln 2). The series'
-/// own operations are exp.rs's count: under 20u² relative. Forming t is one
+/// own operations are exp.rs's count: under 20u² relative (the term
+/// t³·tail, formed in doubles, is exp.rs's `EXP_FAST_CUBE`, added to the
+/// total on its own). Forming t is one
 /// `Dd::mul_f64` (3u² relative of t) on the pair `LN2_HI` + `LN2_LO`, whose
 /// own error is 2⁻¹⁰⁶ relative of ln 2: together an absolute error on the
 /// exponent |δt| ≤ |t|·(3u² + 2⁻¹⁰⁶) < 2⁻¹¹³, moving eᵗ by under 2⁻¹¹²
@@ -183,7 +187,8 @@ const EXP2_FAST_TABLE: f64 = super::exp::EXP_FAST_TABLE;
 
 /// The fast path's mantissa 2^(j/128)·eᵗ, relative error: the sum of its
 /// terms.
-const EXP2_FAST_TOTAL: f64 = EXP2_FAST_POLY + EXP2_FAST_TAIL + EXP2_FAST_DD + EXP2_FAST_TABLE;
+pub(in crate::transcendental) const EXP2_FAST_TOTAL: f64 =
+    EXP2_FAST_POLY + EXP2_FAST_TAIL + EXP_FAST_CUBE + EXP2_FAST_DD + EXP2_FAST_TABLE;
 
 /// The fast path's stated relative bound, the ε the rounding test uses.
 const EXP2_FAST_REL: f64 = neg_pow2(63);
@@ -228,7 +233,7 @@ const EXP2_ACC_TABLE: f64 = neg_pow2(191);
 const EXP2_ACC_PRODUCT: f64 = neg_pow2(191);
 
 /// The accurate path's relative error before its one rounding.
-const EXP2_ACCURATE_TOTAL: f64 =
+pub(in crate::transcendental) const EXP2_ACCURATE_TOTAL: f64 =
     EXP2_ACC_POLY + EXP2_ACC_PRODUCT_T + EXP2_ACC_HORNER + EXP2_ACC_TABLE + EXP2_ACC_PRODUCT;
 #[allow(
     dead_code,
@@ -320,22 +325,11 @@ const fn exp2_exact(x: f64) -> Option<f64> {
 /// test decides the mantissa 2^(j/128)·eᵗ, else `None`. Split from
 /// [`exp2_fast`] so the self-check can see the mantissa before scaling.
 #[inline]
-#[allow(
-    clippy::many_single_char_names,
-    reason = "x, k, j, m, r, t: the reduction's published notation"
-)]
 const fn exp2_fast_parts(x: f64) -> Option<(f64, i32)> {
-    let (k, j, m) = reduce2(x);
+    let (j, m, et) = exp2_reduced_dd(x);
     if m >= 1024 {
         return None; // the overflow edge: let the accurate path round it
     }
-    let r = x - (k as f64) / 128.0; // exact (module doc)
-    let t2 = Dd {
-        hi: t::LN2_HI,
-        lo: t::LN2_LO,
-    }
-    .mul_f64(r);
-    let et = exp_reduced_series(t2);
     // Mantissa 2^(j/128)·eᵗ in (0.996, 2). As in exp, the Ziv test runs on
     // the mantissa, where the error term stays normal.
     let (th, tl) = te::EXP2_J_DD[j];
@@ -344,6 +338,27 @@ const fn exp2_fast_parts(x: f64) -> Option<(f64, i32)> {
         Some(dm) => Some((dm, m)),
         None => None,
     }
+}
+
+/// The fast reduction and the reduced exponential: (j, m, eᵗ) with eᵗ as a
+/// double-double, t = (x − k/128)·ln 2, within the mantissa terms of
+/// `EXP2_FAST_TOTAL` other than the table's. Split from
+/// [`exp2_fast_parts`] so `exp2m1` shares it; m may be 1024 at the
+/// overflow edge, which every caller checks.
+#[inline]
+#[allow(
+    clippy::many_single_char_names,
+    reason = "x, k, j, m, r, t: the reduction's published notation"
+)]
+pub(in crate::transcendental) const fn exp2_reduced_dd(x: f64) -> (usize, i32, Dd) {
+    let (k, j, m) = reduce2(x);
+    let r = x - (k as f64) / 128.0; // exact (module doc)
+    let t2 = Dd {
+        hi: t::LN2_HI,
+        lo: t::LN2_LO,
+    }
+    .mul_f64(r);
+    (j, m, exp_reduced_series(t2))
 }
 
 /// The fast path: `Some` when the rounding test decides, else `None`. The
@@ -364,7 +379,7 @@ const fn exp2_fast(x: f64) -> Option<f64> {
     clippy::many_single_char_names,
     reason = "x, k, j, m, r, t: the reduction's published notation"
 )]
-const fn exp2_wide(x: f64) -> Wide {
+pub(in crate::transcendental) const fn exp2_wide(x: f64) -> Wide {
     let (k, j, m) = reduce2(x);
     let r = x - (k as f64) / 128.0; // exact (module doc)
     let t2 = Wide::from_f64(r).mul(t::LN2_WIDE);

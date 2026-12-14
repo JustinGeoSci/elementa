@@ -8,7 +8,7 @@
 //! (−1074 ≤ x < −1022, concluded 2026-11-29), the published worst cases of
 //! Lefèvre and Muller (2003, Table 6, p. 17) and of the Handbook of
 //! Floating-Point Arithmetic (2010, Table 12.10, p. 451), and a selection
-//! of the CORE-MATH `exp2.wc` hard cases (commit `48b66d27`).
+//! of the CORE-MATH `exp2.wc` hard cases (commit `26744bc3`).
 
 use elementa::f64::exp2;
 
@@ -124,7 +124,7 @@ fn exp2_published_worst_cases() {
 #[test]
 fn exp2_hard_cases_from_the_published_data() {
     // A selection of hard CORE-MATH exp2.wc inputs (commit
-    // 48b66d27): normal results (runs up to 54) and subnormal results
+    // 26744bc3): normal results (runs up to 54) and subnormal results
     // (runs up to 54 at the result's own precision).
     for (x, want) in HARD {
         check(x, want);

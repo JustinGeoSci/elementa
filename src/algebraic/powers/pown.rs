@@ -211,7 +211,12 @@ const W_NEG: u64 = DIV_MAX_BITS;
 const E_ACC_POS_LOG2: i64 = 65 - W_POS as i64;
 const E_ACC_NEG_LOG2: i64 = 66 - W_NEG as i64;
 const _: () = assert!(W_POS >= 1984 && W_NEG >= 1984);
-const _: () = assert!(E_ACC_POS_LOG2 <= -1900 && E_ACC_NEG_LOG2 <= -1900);
+#[allow(
+    dead_code,
+    reason = "evaluated at compile time for its assertion; never read (Rust 1.88's \
+              dead-code pass does not count uses inside `const _` items)"
+)]
+const E_ACC_WITHIN_THE_ESTIMATE: () = assert!(E_ACC_POS_LOG2 <= -1900 && E_ACC_NEG_LOG2 <= -1900);
 
 /// The canonical quiet NaN.
 const CANONICAL_NAN: u64 = 0x7FF8_0000_0000_0000;

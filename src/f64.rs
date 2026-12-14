@@ -26,8 +26,11 @@ pub use crate::transcendental::circular::sincos::{cos, sin, sincos};
 pub use crate::transcendental::circular::tan::tan;
 pub use crate::transcendental::exponential::exp::exp;
 pub use crate::transcendental::exponential::exp2::exp2;
+pub use crate::transcendental::exponential::exp2m1::exp2m1;
 pub use crate::transcendental::exponential::exp10::exp10;
+pub use crate::transcendental::exponential::exp10m1::exp10m1;
 pub use crate::transcendental::exponential::expm1::expm1;
+pub use crate::transcendental::hyperbolic::acosh::acosh;
 pub use crate::transcendental::hyperbolic::asinh::asinh;
 pub use crate::transcendental::hyperbolic::atanh::atanh;
 pub use crate::transcendental::hyperbolic::cosh::cosh;
@@ -36,7 +39,9 @@ pub use crate::transcendental::hyperbolic::tanh::tanh;
 pub use crate::transcendental::logarithmic::log::log;
 pub use crate::transcendental::logarithmic::log1p::log1p;
 pub use crate::transcendental::logarithmic::log2::log2;
+pub use crate::transcendental::logarithmic::log2p1::log2p1;
 pub use crate::transcendental::logarithmic::log10::log10;
+pub use crate::transcendental::logarithmic::log10p1::log10p1;
 
 /// Elementary functions without a proof of correct rounding over the whole
 /// domain.
@@ -54,4 +59,6 @@ pub mod empirical {
     pub use crate::algebraic::powers::pown::pown;
     pub use crate::algebraic::powers::rootn::rootn;
     pub use crate::transcendental::circular::atan2::atan2;
+    pub use crate::transcendental::power::pow::pow;
+    pub use crate::transcendental::power::powr::powr;
 }

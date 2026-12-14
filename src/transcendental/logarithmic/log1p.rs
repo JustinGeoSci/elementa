@@ -58,9 +58,9 @@
 //!   puts every log x more than 2⁻¹¹⁸ relative, so more than 2⁻¹¹², from
 //!   every breakpoint, which exceeds 1/x for x ≥ 2¹¹²; there `log1p` and
 //!   `log` round alike, and log1p's own distance from a breakpoint is over
-//!   2⁻¹¹³. For 2¹⁰¹·⁵ < x < 2¹¹², CORE-MATH's `log.wc` (lines 6371–6372)
-//!   lists the worst cases of log with at least 47 identical bits after the
-//!   rounding bit. The file words that statement as an expectation ("we
+//!   2⁻¹¹³. For 2¹⁰¹·⁵ < x < 2¹¹², CORE-MATH's `log.wc` (commit
+//!   `cf6007c0`, lines 6371–6372) lists the worst cases of log with at
+//!   least 47 identical bits after the rounding bit. The file words that statement as an expectation ("we
 //!   should have all worst cases with 47 identical bits or more"). A
 //!   complete search of 2¹⁰¹ ≤ x < 2¹¹² with `BaCSeL` 4.0 (commit
 //!   `e372414b`, option `-m 48`), concluded 2026-11-21, reproduced the list
@@ -114,12 +114,18 @@ const SMALL_POLY: f64 = t::LOG1P_SMALL_POLY_BOUND / t::LOG1P_SMALL * (1.0 + neg_
 /// relative to log1p(x).
 const SMALL_TAIL: f64 = neg_pow2(76);
 
+/// Small branch: the term x⁴·tail formed in doubles, off by at most 4.01u
+/// of itself (as in `log`'s `LOG_FAST_Z4`), so under
+/// 4.01u·|x|³·0.26·(1 + 2⁻⁷) ≤ 2⁻⁷⁶·⁹³ relative to log1p(x) for
+/// |x| ≤ 2⁻⁸. The same holds for a double-double argument.
+const SMALL_Z4: f64 = neg_pow2(76);
+
 /// Small branch: the double-double operations, under 15u² relative (as for
 /// `log`'s series, with |x| ≤ 2⁻⁸ in place of 2⁻⁷). Bounded by 2⁻¹⁰⁰.
 const SMALL_DD: f64 = neg_pow2(100);
 
 /// Small branch, total relative error.
-const SMALL_TOTAL: f64 = SMALL_POLY + SMALL_TAIL + SMALL_DD;
+const SMALL_TOTAL: f64 = SMALL_POLY + SMALL_TAIL + SMALL_Z4 + SMALL_DD;
 #[allow(
     dead_code,
     reason = "evaluated at compile time for its assertion; never read (Rust 1.88's \

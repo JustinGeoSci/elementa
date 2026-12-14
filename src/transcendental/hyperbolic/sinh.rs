@@ -137,22 +137,36 @@ const COTH_ONE: f64 = 4.0 / 3.0;
 /// absolute from these, under 2⁻⁷⁸ relative.
 const PAIR_SERIES_TAIL: f64 = neg_pow2(78);
 
+/// The two terms r³·(c₃ + c₅z) and r³·rₕ·(c₄ + c₆z), formed in doubles:
+/// as `exp`'s r³·tail (`EXP_FAST_CUBE`), rₕ²'s head times rₕ is r³ within
+/// (2 + 9u)·u relative and each product rounds once, so each term is off by
+/// at most 4.01u of itself. The odd term is below 2⁻²⁵·⁵⁸·0.1672 <
+/// 2⁻²⁸·¹⁶ and the even one below 2⁻³⁶, so together they err by under
+/// 2⁻⁷⁹·¹⁴ absolute, under 2⁻⁷⁹ relative to a result of at least
+/// e^(−R) ≥ 1 − 2⁻⁸·⁵ (each mantissa of the pair takes both).
+const PAIR_SERIES_CUBE: f64 = neg_pow2(79);
+
 /// The double-double operations of the pair's series and table product.
-/// Four additions: 1 + r²/2 and adding r³·rₕ·(c₄ + c₆z) each err by at most
-/// 4u²·(1 + 2⁻¹⁷); r + r³·(c₃ + c₅z) by at most 4u²·2⁻⁸ (both terms below
-/// 2⁻⁸·⁵); E ± O by at most 4u²·(1 + 2⁻⁸), all against a result of at least
-/// 1 − 2⁻⁸. Four products (r², r³, and the two tail products) err by at most
-/// 7u² of terms below 2⁻¹⁷ of the result, and the table product by 7u². With
-/// u = 2⁻⁵³ the total is under 20u² < 2⁻¹⁰¹·⁶, the same as `exp`'s.
+/// Four additions: 1 + r²/2 errs by at most 4u²·(1 + 2⁻¹⁷); adding the
+/// double r³·rₕ·(c₄ + c₆z) by at most 2u²·(1 + 2⁻¹⁷); adding the double
+/// r³·(c₃ + c₅z) to r by at most 2u²·2⁻⁸ (both terms below 2⁻⁸·⁵); E ± O by
+/// at most 4u²·(1 + 2⁻⁸), all against a result of at least 1 − 2⁻⁸. The
+/// product r² errs by at most 7u² of a term below 2⁻¹⁷ of the result, and
+/// the table product by 7u². With u = 2⁻⁵³ the total is under 18u², stated
+/// as the 20u² < 2⁻¹⁰¹·⁶ the earlier form needed, the same as `exp`'s.
 const PAIR_SERIES_DD: f64 = neg_pow2(101);
 
 /// Each mantissa of the pair, A = 2^(j/128)·eʳ and B = 2^(j′/128)·e^(−r),
 /// relative: the polynomial's truncation (the same degree-6 polynomial,
-/// whose claim covers |r| ≤ R for either sign), the tails, the
+/// whose claim covers |r| ≤ R for either sign), the tails, the cube terms, the
 /// double-double operations, the table entry, and the reduction. Shared
 /// with `cosh`.
-pub(in crate::transcendental) const PAIR_MANT_TOTAL: f64 =
-    EXP_FAST_POLY_REL + PAIR_SERIES_TAIL + PAIR_SERIES_DD + EXP_FAST_TABLE + EXP_FAST_REDUCTION;
+pub(in crate::transcendental) const PAIR_MANT_TOTAL: f64 = EXP_FAST_POLY_REL
+    + PAIR_SERIES_TAIL
+    + PAIR_SERIES_CUBE
+    + PAIR_SERIES_DD
+    + EXP_FAST_TABLE
+    + EXP_FAST_REDUCTION;
 #[allow(
     dead_code,
     reason = "evaluated at compile time for its assertion; never read (Rust 1.88's \
@@ -333,11 +347,13 @@ const fn exp_pair_series(r: Dd) -> (Dd, Dd) {
     let odd_tail = c[0] + z * c[2];
     let even_tail = rh * (c[1] + z * c[3]);
     let r2 = r.mul(r);
-    let r3 = r2.mul(r);
+    // r³ times either tail is below 2⁻²⁸ of the result, so both terms are
+    // formed in plain doubles from the heads (`PAIR_SERIES_CUBE`).
+    let r3h = r2.hi * rh;
     let even = Dd::from_f64(1.0)
         .add(r2.scale(0.5))
-        .add(r3.mul_f64(even_tail));
-    let odd = r.add(r3.mul_f64(odd_tail));
+        .add_f64(r3h * even_tail);
+    let odd = r.add_f64(r3h * odd_tail);
     let neg_odd = Dd {
         hi: -odd.hi,
         lo: -odd.lo,
